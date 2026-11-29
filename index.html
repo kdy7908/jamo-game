@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>자모 맞추기</title>
+<meta property="og:title" content="자모 맞추기 - 오늘의 단어">
+<meta property="og:description" content="6개 자모로 오늘의 단어를 맞혀보세요. 친구들과 랭킹 경쟁!">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Black+Han+Sans&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 친구끼리 하는 가벼운 데일리 퍼즐
+IDEA: 손으로 쓴 단어장 카드
+PICTURE: 6x5 자모 판이 화면 중심
+COLOUR: 따뜻한 종이색 바탕, 초록(정답) 주황(위치틀림) 회색(없음)
+TYPE: Black Han Sans 제목 + Gowun Dodum 본문
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f1e7,#1b1a17);--card:light-dark(#fffdf8,#26241f);--ink:light-dark(#22201b,#f1ece2);
+--sub:light-dark(#7b7468,#a39c8f);--line:light-dark(#ddd5c6,#3d3a33);
+--ok:#3e9b5f;--near:#e0952b;--no:light-dark(#9b9489,#55514a);--key:light-dark(#e8e1d3,#3a372f);--accent:#d2553a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:480px;margin:0 auto;padding:12px 14px 24px;min-height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font:400 28px/1.1 "Black Han Sans",sans-serif;margin:0}
+.no{color:var(--sub);font-size:14px}
+.btn{border:0;border-radius:12px;background:var(--key);color:var(--ink);font:inherit;padding:10px 14px;min-height:44px;cursor:pointer}
+.btn.main{background:var(--accent);color:#fff;font-weight:700}
+.btn:focus-visible,.k:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#board{display:grid;gap:7px;margin:18px auto 10px;width:min(100%,380px)}
+.row{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;position:relative}
+.cell{aspect-ratio:1;border-radius:14px;border:2px solid var(--line);display:grid;place-items:center;font-size:clamp(20px,6vw,28px);font-weight:700;background:var(--card)}
+.cell.f{border-color:var(--sub)}
+.cell.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.cell.near{background:var(--near);border-color:var(--near);color:#fff}
+.cell.no{background:var(--no);border-color:var(--no);color:#fff}
+.cell.flip{animation:flip .45s ease both}
+@keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+.row.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.word{position:absolute;right:-4px;top:50%;transform:translate(100%,-50%);font-size:13px;color:var(--sub);white-space:nowrap}
+#msg{text-align:center;min-height:26px;font-weight:700}
+#kb{margin-top:auto;display:grid;gap:7px;padding-top:8px}
+.kr{display:flex;gap:5px;justify-content:center}
+.k{flex:1;max-width:44px;height:54px;border:0;border-radius:10px;background:var(--key);color:var(--ink);font:700 19px "Gowun Dodum",sans-serif;cursor:pointer;padding:0}
+.k.wide{max-width:72px;flex:1.6;font-size:15px}
+.k.ok{background:var(--ok);color:#fff}.k.near{background:var(--near);color:#fff}.k.no{background:var(--no);color:#fff;opacity:.8}
+dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);width:min(92vw,420px);padding:20px;max-height:86dvh}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h2{font:400 24px/1.1 "Black Han Sans",sans-serif;margin:0 0 12px}
+input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{flex:1;min-width:70px;font-size:14px;padding:8px 6px;min-height:40px}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+ol{list-style:none;padding:0;margin:0}
+li{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+li .r{width:28px;font:400 20px "Black Han Sans",sans-serif;color:var(--sub);text-align:center}
+li .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li .v{font-weight:700;white-space:nowrap}
+li.me{background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:10px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin:12px 0}
+.stats b{display:block;font:400 26px "Black Han Sans",sans-serif}
+.stats span{font-size:13px;color:var(--sub)}
+.help p{margin:6px 0}.chip{display:inline-block;width:22px;height:22px;border-radius:6px;vertical-align:middle}
+.row2{display:flex;gap:8px;margin-top:14px}.row2 .btn{flex:1}
+.note{font-size:13px;color:var(--sub)}
+@media (prefers-reduced-motion:reduce){.cell.flip,.row.shake{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>자모 맞추기</h1><div class="no" id="no"></div></div>
+    <div style="display:flex;gap:6px">
+      <button class="btn" id="bHelp" aria-label="게임 방법">?</button>
+      <button class="btn" id="bRank">🏆 랭킹</button>
+    </div>
+  </header>
+  <div id="board"></div>
+  <div id="msg" aria-live="polite"></div>
+  <div id="kb"></div>
+</div>
+
+<dialog id="dName">
+  <h2>닉네임 정하기</h2>
+  <p class="note">랭킹에 표시될 이름이에요. 친구들이 알아볼 수 있게 적어주세요.</p>
+  <form id="fName"><input id="iName" maxlength="12" placeholder="예: 동영" autocomplete="off" required>
+  <div class="row2"><button class="btn main" type="submit">시작하기</button></div></form>
+</dialog>
+
+<dialog id="dHelp" class="help">
+  <h2>게임 방법</h2>
+  <p>오늘의 단어를 <b>6개 자모</b>로 풀어서 <b>5번 안에</b> 맞혀요.</p>
+  <p>예: 목적 → ㅁ ㅗ ㄱ ㅈ ㅓ ㄱ</p>
+  <p>쌍자음·겹모음은 나눠서 입력해요. (ㄲ → ㄱㄱ, ㅐ → ㅏㅣ, ㅘ → ㅗㅏ)</p>
+  <p><span class="chip" style="background:var(--ok)"></span> 자리까지 맞음 · <span class="chip" style="background:var(--near)"></span> 있지만 자리 틀림 · <span class="chip" style="background:var(--no)"></span> 없음</p>
+  <p>문제는 매일 자정(한국 시간)에 바뀌고, 모두 같은 문제를 풀어요.</p>
+  <div class="row2"><button class="btn main" data-close>알겠어요</button></div>
+</dialog>
+
+<dialog id="dRank">
+  <h2>친구 랭킹</h2>
+  <div class="stats" id="myStats"></div>
+  <div class="tabs" id="tabs">
+    <button class="btn on" data-k="wins">정답 수</button>
+    <button class="btn" data-k="streak">연속 정답</button>
+    <button class="btn" data-k="maxStreak">최고 연속</button>
+    <button class="btn" data-k="avg">평균 시도</button>
+  </div>
+  <ol id="rank"></ol>
+  <p class="note" id="rankNote"></p>
+  <div class="row2"><button class="btn" id="bRename">닉네임 변경</button><button class="btn main" data-close>닫기</button></div>
+</dialog>
+
+<dialog id="dEnd">
+  <h2 id="endTitle"></h2>
+  <p id="endText"></p>
+  <div class="row2"><button class="btn main" id="bShare">결과 공유하기</button><button class="btn" id="bEndRank">랭킹 보기</button></div>
+  <p class="note" id="shareNote"></p>
+</dialog>
+
+<!-- Firebase (무료 DB) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// ▼▼▼ 여기에 Firebase 설정값을 붙여넣으세요 (가이드 4단계) ▼▼▼
+const firebaseConfig = {
+  apiKey: "AIzaSyA7Ecq-fecfuFHdEd3n_GpETvNb1UG9WiY",
+  authDomain: "sentence-pjt.firebaseapp.com",
+  projectId: "sentence-pjt",
+  storageBucket: "sentence-pjt.firebasestorage.app",
+  messagingSenderId: "813982191560",
+  appId: "1:813982191560:web:67d45b166bbca29787fafd",
+  measurementId: "G-KNFXETEDXX"
+};
+// ▲▲▲ 여기까지 ▲▲▲
+</script>
+<script>
+{
+const WORDS="목적 공간 신발 음악 설탕 국밥 택시 강물 운동 등산 낚시 여행 점심 새벽 내일 달력 안경 장갑 양말 김밥 과일 딸기 참외 고구마 당근 번개 태풍 봄날 숲길 동물 참새 침대 베개 반찬 직장 출근 퇴근 회의 보고서 설계 공장 전선 전압 철심 절연 용량 손실 발전 전력 송전 배전 센서 충전 열쇠 동전 통장 선물 풍선 촛불 별빛 달빛 연필 필통 칠판 숙제 성적 졸업 입학 방학 극장 약국 경찰 군인 영화 드라마 만화 약속 희망 웃음 눈물 걱정 질문 대답 정답 게임 인형 공항 주유소 등대 형제 삼촌 손님 선배 단풍 낙엽 소나기 얼음 김장 송편 순대 튀김 호떡 군밤 간장 냄비 칫솔 창문 계단 옥상 화분 액자".split(" ");
+const LEN=6,TRIES=5;
+const CHO="ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ".split("");
+const JUNG=["ㅏ","ㅏㅣ","ㅑ","ㅑㅣ","ㅓ","ㅓㅣ","ㅕ","ㅕㅣ","ㅗ","ㅗㅏ","ㅗㅏㅣ","ㅗㅣ","ㅛ","ㅜ","ㅜㅓ","ㅜㅓㅣ","ㅜㅣ","ㅠ","ㅡ","ㅡㅣ","ㅣ"];
+const JONG=["","ㄱ","ㄱㄱ","ㄱㅅ","ㄴ","ㄴㅈ","ㄴㅎ","ㄷ","ㄹ","ㄹㄱ","ㄹㅁ","ㄹㅂ","ㄹㅅ","ㄹㅌ","ㄹㅍ","ㄹㅎ","ㅁ","ㅂ","ㅂㅅ","ㅅ","ㅅㅅ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+const DBL={"ㄲ":"ㄱㄱ","ㄸ":"ㄷㄷ","ㅃ":"ㅂㅂ","ㅆ":"ㅅㅅ","ㅉ":"ㅈㅈ"};
+const CHO_KEYS=CHO.map(c=>DBL[c]||c);
+const VOW="ㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣ";
+const split=w=>[...w].flatMap(ch=>{const c=ch.charCodeAt(0)-0xAC00;return [...(CHO_KEYS[Math.floor(c/588)]+JUNG[Math.floor(c%588/28)]+JONG[c%28])]});
+// 자모 배열이 실제 글자로 조립되는지 확인하고 조립 결과를 돌려줌
+function compose(js){
+  const go=i=>{
+    if(i===js.length) return "";
+    for(let a=2;a>=1;a--){const ci=CHO_KEYS.indexOf(js.slice(i,i+a).join(""));if(ci<0||!a)continue;
+      for(let b=3;b>=1;b--){const vi=JUNG.indexOf(js.slice(i+a,i+a+b).join(""));if(vi<0)continue;
+        for(let c=2;c>=0;c--){const p=i+a+b;if(p+c>js.length)continue;const fi=JONG.indexOf(js.slice(p,p+c).join(""));if(fi<0)continue;
+          if(c>0&&p+c<js.length&&VOW.includes(js[p+c]))continue;
+          const rest=go(p+c);if(rest!==null)return String.fromCharCode(0xAC00+ci*588+vi*28+fi)+rest}}}
+    return null};
+  return go(0);
+}
+const KST=9*3600e3,DAY=86400e3,START=Date.UTC(2026,10,29);
+const today=Math.floor((Date.now()+KST-START)/DAY)+1;
+const answerWord=WORDS[(today*37+11)%WORDS.length];
+const ANS=split(answerWord);
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let me=store.get("jm_me",null);
+let st=store.get("jm_day",null);
+if(!st||st.day!==today) st={day:today,guesses:[],done:false,win:false,sent:false};
+let cur=[];
+$("no").textContent=`#${today} · 오늘의 단어`;
+
+// DB
+let db=null;
+try{if(firebaseConfig.projectId&&window.firebase){firebase.initializeApp(firebaseConfig);db=firebase.firestore()}}catch(e){db=null}
+
+// 판 그리기
+function score(g){const r=Array(LEN).fill("no"),left={};
+  ANS.forEach((a,i)=>{if(g[i]===a)r[i]="ok";else left[a]=(left[a]||0)+1});
+  g.forEach((x,i)=>{if(r[i]!=="ok"&&left[x]){r[i]="near";left[x]--}});return r}
+function drawBoard(anim){
+  let h="";
+  for(let r=0;r<TRIES;r++){
+    const g=st.guesses[r],sc=g?score(g):null,row=g||(r===st.guesses.length?cur:[]);
+    h+=`<div class="row" id="row${r}">`;
+    for(let i=0;i<LEN;i++){const v=row[i]||"";const cls=sc?sc[i]+(anim&&r===st.guesses.length-1?" flip":""):(v?"f":"");
+      h+=`<div class="cell ${cls}" style="animation-delay:${i*90}ms">${v}</div>`}
+    h+="</div>";
+  }
+  $("board").innerHTML=h;
+}
+const KEYS=[["ㅂ","ㅈ","ㄷ","ㄱ","ㅅ","ㅛ","ㅕ","ㅑ"],["ㅁ","ㄴ","ㅇ","ㄹ","ㅎ","ㅗ","ㅓ","ㅏ","ㅣ"],["입력","ㅋ","ㅌ","ㅊ","ㅍ","ㅠ","ㅜ","ㅡ","⌫"]];
+function drawKeys(){
+  const best={},rank={no:1,near:2,ok:3};
+  st.guesses.forEach(g=>score(g).forEach((s,i)=>{if(!best[g[i]]||rank[s]>rank[best[g[i]]])best[g[i]]=s}));
+  $("kb").innerHTML=KEYS.map(r=>`<div class="kr">${r.map(k=>`<button class="k ${k.length>1?"wide":""} ${best[k]||""}" data-k="${k}">${k}</button>`).join("")}</div>`).join("");
+}
+function say(t,ms=1800){$("msg").textContent=t;clearTimeout(say.t);if(ms)say.t=setTimeout(()=>$("msg").textContent="",ms)}
+function shake(){const r=$("row"+st.guesses.length);if(r){r.classList.remove("shake");void r.offsetWidth;r.classList.add("shake")}}
+
+function press(k){
+  if(st.done) return;
+  if(k==="⌫"){cur.pop();drawBoard();return}
+  if(k==="입력"){
+    if(cur.length<LEN){say("자모 6개를 모두 입력하세요");shake();return}
+    const w=compose(cur);
+    if(w===null){say("글자로 조립되지 않는 조합이에요");shake();return}
+    st.guesses.push(cur.slice());cur=[];
+    const win=st.guesses[st.guesses.length-1].join("")===ANS.join("");
+    if(win||st.guesses.length>=TRIES){st.done=true;st.win=win}
+    store.set("jm_day",st);drawBoard(true);drawKeys();
+    if(!win&&!st.done) say(`"${w}" 아니에요`);
+    if(st.done) setTimeout(finish,LEN*90+500);
+    return;
+  }
+  if(cur.length<LEN){cur.push(k);drawBoard()}
+}
+$("kb").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b)press(b.dataset.k)});
+document.addEventListener("keydown",e=>{if(document.querySelector("dialog[open]"))return;
+  if(e.key==="Enter")press("입력");else if(e.key==="Backspace")press("⌫")});
+
+// 기록 저장 + 랭킹
+function newStats(){return{wins:0,plays:0,streak:0,maxStreak:0,lastDay:0,lastWinDay:0,tries:0}}
+function applyResult(s){
+  if(s.lastDay>=today) return s;
+  s.plays++;s.lastDay=today;
+  if(st.win){s.wins++;s.tries+=st.guesses.length;s.streak=(s.lastWinDay===today-1)?s.streak+1:1;s.lastWinDay=today;s.maxStreak=Math.max(s.maxStreak,s.streak)}
+  else s.streak=0;
+  return s;
+}
+async function saveResult(){
+  if(st.sent||!me) return;
+  me.stats=applyResult(me.stats||newStats());store.set("jm_me",me);
+  if(db){try{await db.collection("players").doc(me.id).set({name:me.name,...me.stats,updated:Date.now()})}catch(e){say("랭킹 저장 실패 - 인터넷 확인",3000);return}}
+  st.sent=true;store.set("jm_day",st);
+}
+const curStreak=p=>(p.lastWinDay>=today-1)?p.streak:0;
+const avg=p=>p.wins?p.tries/p.wins:99;
+let tab="wins",players=[];
+async function openRank(){
+  const s=me?.stats||newStats();
+  $("myStats").innerHTML=[["정답",s.wins],["연속",curStreak(s)],["최고연속",s.maxStreak],["승률",s.plays?Math.round(s.wins/s.plays*100)+"%":"-"]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join("");
+  $("dRank").showModal();
+  if(!db){players=me?[{id:me.id,name:me.name,...s}]:[];$("rankNote").textContent="아직 DB가 연결되지 않아 내 기록만 보여요. (가이드 4단계)";drawRank();return}
+  $("rank").innerHTML="<li>불러오는 중…</li>";
+  try{const q=await db.collection("players").get();players=q.docs.map(d=>({id:d.id,...d.data()}));$("rankNote").textContent=`참가자 ${players.length}명`}
+  catch(e){$("rankNote").textContent="랭킹을 불러오지 못했어요."}
+  drawRank();
+}
+function drawRank(){
+  const val={wins:p=>p.wins,streak:curStreak,maxStreak:p=>p.maxStreak,avg:p=>avg(p)}[tab];
+  const list=players.filter(p=>tab!=="avg"||p.wins>0).sort((a,b)=>tab==="avg"?val(a)-val(b):val(b)-val(a)||b.wins-a.wins);
+  const ol=$("rank");ol.innerHTML="";
+  if(!list.length){ol.innerHTML="<li>아직 기록이 없어요</li>";return}
+  let prev=null,rk=0;
+  list.forEach((p,i)=>{const v=val(p);if(v!==prev){rk=i+1;prev=v}
+    const li=document.createElement("li");if(me&&p.id===me.id)li.className="me";
+    const r=document.createElement("span");r.className="r";r.textContent=rk<=3?["🥇","🥈","🥉"][rk-1]:rk;
+    const n=document.createElement("span");n.className="n";n.textContent=String(p.name||"익명");
+    const vv=document.createElement("span");vv.className="v";vv.textContent=tab==="avg"?v.toFixed(1)+"번":tab==="wins"?v+"회":v+"일";
+    li.append(r,n,vv);ol.append(li)});
+}
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;tab=b.dataset.k;
+  [...$("tabs").children].forEach(x=>x.classList.toggle("on",x===b));drawRank()});
+
+function shareText(){
+  const em={ok:"🟩",near:"🟧",no:"⬜"};
+  return `자모 맞추기 #${today} ${st.win?st.guesses.length:"X"}/${TRIES}\n`+st.guesses.map(g=>score(g).map(s=>em[s]).join("")).join("\n")+`\n${location.href.split("#")[0]}`;
+}
+async function finish(){
+  await saveResult();
+  $("endTitle").textContent=st.win?"정답이에요! 🎉":"아쉬워요";
+  $("endText").textContent=st.win?`${st.guesses.length}번 만에 "${answerWord}"를 맞혔어요. 연속 ${curStreak(me?.stats||newStats())}일째!`:`오늘의 단어는 "${answerWord}"였어요. 내일 다시 도전!`;
+  $("shareNote").textContent="";
+  if(!$("dEnd").open)$("dEnd").showModal();
+  say(st.win?"오늘 문제 완료! 내일 또 만나요":`정답: ${answerWord}`,0);
+}
+$("bShare").addEventListener("click",async()=>{
+  const t=shareText();
+  try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(t);$("shareNote").textContent="복사했어요! 카톡방에 붙여넣기 하세요."}
+  catch(e){$("shareNote").textContent=t}
+});
+$("bEndRank").addEventListener("click",()=>{$("dEnd").close();openRank()});
+$("bRank").addEventListener("click",openRank);
+$("bHelp").addEventListener("click",()=>$("dHelp").showModal());
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>b.closest("dialog").close()));
+$("bRename").addEventListener("click",()=>{$("dRank").close();$("iName").value=me?.name||"";$("dName").showModal()});
+$("fName").addEventListener("submit",async e=>{e.preventDefault();
+  const n=$("iName").value.trim().slice(0,12);if(!n)return;
+  if(!me)me={id:"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),name:n,stats:newStats()};else me.name=n;
+  store.set("jm_me",me);$("dName").close();
+  if(db){try{await db.collection("players").doc(me.id).set({name:me.name,...me.stats,updated:Date.now()})}catch(e){}}
+  if(!store.get("jm_seenHelp",false)){store.set("jm_seenHelp",true);$("dHelp").showModal()}
+});
+
+drawBoard();drawKeys();
+if(!me)$("dName").showModal();
+if(st.done){say(st.win?"오늘 문제 완료! 내일 또 만나요":`정답: ${answerWord}`,0);if(!st.sent)saveResult()}
+}
+</script>
+</body>
+</html>
