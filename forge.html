@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>대장장이의 세금</title>
+<meta property="og:title" content="대장장이의 세금 - 검 강화 경쟁">
+<meta property="og:description" content="검을 두드려 팔고, 영주의 세금을 버텨라. 친구들과 주간 랭킹 경쟁!">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 밤의 대장간, 쇳소리와 긴장감
+IDEA: 불 꺼진 대장간에서 화로 빛만 받는 모루
+PICTURE: 화면 중앙의 큰 검과 망치 버튼
+COLOUR: 숯검정 바탕, 화로 주황, 등급별 금속색
+TYPE: Black Han Sans 숫자·제목 + Gowun Dodum 본문
+*/
+:root{--bg:#141110;--panel:#201b18;--panel2:#2b2420;--ink:#f3e9dc;--sub:#a8998a;--line:#3a312b;--fire:#ff7a2f;--fire2:#ffb347;--ok:#5fd18b;--bad:#ff5b5b;
+--g0:#b9b4ad;--g1:#6fd38a;--g2:#5aa9ff;--g3:#c27bff;--g4:#ffc83d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:radial-gradient(120% 60% at 50% 30%,#2a1a10 0%,var(--bg) 60%);background-attachment:fixed;color:var(--ink);font:16px/1.45 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip}
+.app{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding-bottom:76px}
+.top{position:sticky;top:0;z-index:5;background:rgba(20,17,16,.92);backdrop-filter:blur(6px);padding:10px 14px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.top b{display:block;font:400 19px "Black Han Sans",sans-serif;white-space:nowrap}
+.top span{font-size:12px;color:var(--sub)}
+.gold{color:var(--fire2)}
+main{padding:12px 14px;flex:1}
+h2{font:400 24px/1.1 "Black Han Sans",sans-serif;margin:4px 0 10px}
+.btn{border:0;border-radius:14px;background:var(--panel2);color:var(--ink);font:inherit;font-weight:700;padding:10px 14px;min-height:46px;cursor:pointer}
+.btn:disabled{opacity:.4}
+.btn.fire{background:linear-gradient(180deg,var(--fire2),var(--fire));color:#2a1204}
+.btn.ghost{background:transparent;border:1.5px solid var(--line)}
+.btn:focus-visible{outline:3px solid var(--fire2);outline-offset:2px}
+.stage{position:relative;height:250px;display:grid;place-items:center}
+.stage svg{width:100%;height:100%}
+.lvl{position:absolute;top:6px;left:0;right:0;text-align:center;font:400 46px/1 "Black Han Sans",sans-serif;text-shadow:0 0 18px rgba(255,122,47,.6)}
+.stage.hit svg{animation:hit .25s}
+.stage.ok .blade{filter:drop-shadow(0 0 22px #fff)}
+.stage.fail svg{animation:shake .4s}
+.stage.boom svg{animation:boom .6s forwards}
+@keyframes hit{50%{transform:translateY(6px) scale(.98)}}
+@keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+@keyframes boom{0%{opacity:1}100%{opacity:0;transform:scale(1.3) rotate(8deg)}}
+.spark{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--fire2);pointer-events:none;animation:sp .6s ease-out forwards}
+@keyframes sp{to{transform:translate(var(--x),var(--y));opacity:0}}
+.info{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:14px}
+.info .v{text-align:right;font-weight:700;white-space:nowrap}
+.full{grid-column:1/-1}
+.res{text-align:center;min-height:28px;font-weight:700;margin:6px 0}
+.hammer{width:100%;min-height:64px;font-size:22px;margin-top:4px}
+.frz{height:10px;border-radius:6px;background:var(--panel2);overflow:hidden;margin:10px 0 4px}
+.frz i{display:block;height:100%;background:linear-gradient(90deg,var(--fire),#ff3d6e);width:0;transition:width .2s}
+.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1}
+.inv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.slot{aspect-ratio:1;border-radius:14px;background:var(--panel);border:2px solid var(--line);display:grid;place-items:center;position:relative;cursor:pointer;padding:0;color:var(--ink);font:inherit}
+.slot.on{border-color:var(--fire2);box-shadow:0 0 0 2px rgba(255,179,71,.3)}
+.slot svg{width:70%;height:70%}
+.slot em{position:absolute;bottom:3px;right:6px;font:400 15px "Black Han Sans",sans-serif;font-style:normal}
+.slot.empty{cursor:default;opacity:.4}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.card svg{width:54px;height:54px;flex:none}
+.card .t{flex:1}
+.card .t b{display:block}
+.card .t small{color:var(--sub)}
+.mkt{display:flex;justify-content:space-between;align-items:center;background:var(--panel);border-radius:14px;padding:10px 12px;margin-bottom:10px;border:1px solid var(--line)}
+.mkt b{font:400 24px "Black Han Sans",sans-serif}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:#100d0c;border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{flex:1;max-width:120px;background:none;border:0;color:var(--sub);font:700 13px "Gowun Dodum",sans-serif;padding:8px 0 10px;min-height:62px;cursor:pointer}
+.tabs button i{display:block;font-style:normal;font-size:22px}
+.tabs button.on{color:var(--fire2)}
+.rtabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
+.rtabs button{flex:none;font-size:13px;padding:8px 12px;min-height:40px}
+.rtabs button.on{background:var(--fire);color:#2a1204}
+ol{list-style:none;margin:0;padding:0}
+ol li{display:flex;gap:10px;align-items:center;padding:11px 6px;border-bottom:1px solid var(--line)}
+ol li .r{width:30px;text-align:center;font:400 20px "Black Han Sans",sans-serif;color:var(--sub)}
+ol li .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ol li .v{font-weight:700;white-space:nowrap}
+ol li.me{background:rgba(255,122,47,.13);border-radius:10px}
+.note{font-size:13px;color:var(--sub)}
+.banner{visibility:hidden;position:fixed;top:64px;left:50%;transform:translate(-50%,-150%);z-index:9;background:linear-gradient(90deg,#3b1d0b,#5a240b);border:1px solid var(--fire);border-radius:14px;padding:10px 16px;font-weight:700;max-width:92vw;transition:transform .35s;text-align:center}
+.banner.show{transform:translate(-50%,0);visibility:visible}
+dialog{border:0;border-radius:20px;background:var(--panel);color:var(--ink);width:min(92vw,420px);padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.relic{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.relic b{color:var(--fire2)}
+.syn{border-color:var(--fire);background:rgba(255,122,47,.1)}
+.hof{background:var(--panel);border:1px solid var(--fire);border-radius:14px;padding:10px 12px;margin-top:14px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.stage svg,.spark{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div><b id="tRound">1</b><span>라운드</span></div>
+    <div><b id="tGold" class="gold">0</b><span>골드</span></div>
+    <div><b id="tTax">0</b><span>세금</span></div>
+    <div><b id="tHam">0</b><span>망치</span></div>
+  </div>
+  <main>
+    <section id="pAnvil">
+      <div class="stage" id="stage"><div class="lvl" id="lvl">+0</div><svg id="bigSword" viewBox="0 0 200 240"></svg></div>
+      <div class="res" id="res" aria-live="polite">상점에서 검을 사서 두드려 보세요</div>
+      <div class="info" id="info"></div>
+      <div class="frz"><i id="frzBar"></i></div>
+      <div class="note" id="frzTxt"></div>
+      <button class="btn fire hammer" id="bHit">🔨 망치질</button>
+      <div class="row">
+        <button class="btn" id="bFrenzy">🔥 열광 발동</button>
+        <button class="btn" id="bSell">판매</button>
+      </div>
+      <div class="inv" id="inv"></div>
+      <div class="row"><button class="btn ghost" id="bTax">💰 세금 내고 다음 라운드</button></div>
+    </section>
+
+    <section id="pShop" hidden>
+      <h2>상점</h2>
+      <div class="mkt"><div><div class="note">이번 라운드 시세 지수</div><b id="mFactor">1.00</b></div><div class="note" style="text-align:right">판매가 = 검 가치 × 시세<br>수수료 <span id="mFee">5</span>%</div></div>
+      <div id="shop"></div>
+      <p class="note">오늘 같은 라운드에서는 모든 플레이어가 같은 상품·시세를 받아요.</p>
+    </section>
+
+    <section id="pRelic" hidden>
+      <h2>유물</h2>
+      <p class="note">모루에서 고른 검을 녹여 유물을 뽑아요. 대신 세금 낼 재료가 줄어요. (최대 6개)</p>
+      <button class="btn fire" id="bMelt" style="width:100%">선택한 검 녹이기</button>
+      <div id="relics" style="margin-top:12px"></div>
+    </section>
+
+    <section id="pRank" hidden>
+      <h2 id="seasonTitle">주간 랭킹</h2>
+      <div class="rtabs" id="rtabs"></div>
+      <ol id="rank"></ol>
+      <p class="note" id="rankNote"></p>
+      <div class="row"><button class="btn" id="bShare">내 기록 공유</button><button class="btn ghost" id="bName">닉네임 변경</button></div>
+      <p class="note" id="shareNote"></p>
+      <div class="hof" id="hof"></div>
+    </section>
+  </main>
+</div>
+
+<nav class="tabs" id="tabs">
+  <button class="on" data-p="pAnvil"><i>⚒️</i>모루</button>
+  <button data-p="pShop"><i>🏪</i>상점</button>
+  <button data-p="pRelic"><i>💎</i>유물</button>
+  <button data-p="pRank"><i>🏆</i>랭킹</button>
+</nav>
+<div class="banner" id="banner"></div>
+
+<dialog id="dName"><h2>대장장이 이름</h2><p class="note">랭킹에 표시될 닉네임 (12자 이내)</p>
+<form id="fName"><input id="iName" maxlength="12" required autocomplete="off" placeholder="예: 동영"><div class="row"><button class="btn fire" type="submit">시작</button></div></form></dialog>
+<dialog id="dAsk"><h2 id="askT"></h2><p id="askB"></p><div class="row"><button class="btn ghost" id="askNo">취소</button><button class="btn fire" id="askYes">확인</button></div></dialog>
+<dialog id="dOver"><h2>게임 오버</h2><p id="overTxt"></p><div class="row"><button class="btn fire" id="bNew">새 게임</button></div></dialog>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyA7Ecq-fecfuFHdEd3n_GpETvNb1UG9WiY",
+  authDomain: "sentence-pjt.firebaseapp.com",
+  projectId: "sentence-pjt",
+  storageBucket: "sentence-pjt.firebasestorage.app",
+  messagingSenderId: "813982191560",
+  appId: "1:813982191560:web:67d45b166bbca29787fafd"
+};
+</script>
+<script>
+{
+// ===== 밸런스 표 (여기 숫자만 바꾸면 난이도 조절) =====
+const RATE=[.95,.9,.85,.8,.75,.7,.65,.6,.55,.5,.45,.42,.4,.37,.35,.32,.3,.27,.25,.22]; // +n → +n+1 성공 확률
+const BREAK=[0,0,0,0,0,0,0,0,0,0,.2,.25,.3,.35,.4,.45,.5,.55,.6,.65]; // 실패 시 파괴 확률(+10부터)
+const MULT=[1,1.3,1.7,2.2,2.8,3.6,4.6,6,7.8,10,13,17,22,29,38,50,66,87,115,150,200]; // 단계별 가치 배율
+const GRADES=[{n:"일반",b:100,c:"--g0"},{n:"고급",b:250,c:"--g1"},{n:"희귀",b:600,c:"--g2"},{n:"영웅",b:1500,c:"--g3"},{n:"전설",b:4000,c:"--g4"}];
+const START_GOLD=1500,HAMMERS=30,INV=8,FEE=.05,MAX_RELIC=6;
+const taxOf=r=>Math.round(800*Math.pow(1.55,r-1)/10)*10;
+const RELICS=[
+ {id:"anvil",n:"단단한 모루",d:"강화 성공 확률 +5%p"},
+ {id:"insure",n:"보험 증서",d:"검이 파괴되면 가치의 50%를 돌려받음"},
+ {id:"heart",n:"불꽃 심장",d:"열광 충전에 필요한 망치질 10→8회"},
+ {id:"long",n:"긴 열광",d:"열광 지속 3→5회"},
+ {id:"hand",n:"장인의 손",d:"판매가 +15%"},
+ {id:"spare",n:"여분 망치",d:"라운드마다 망치 +5"},
+ {id:"book",n:"절세 장부",d:"세금 -10%"},
+ {id:"coin",n:"행운 동전",d:"실패 시 15% 확률로 망치 환급"},
+ {id:"rune",n:"수호 룬",d:"+5~+9 구간 실패 시 하락하지 않음"},
+ {id:"glue",n:"균열 방지제",d:"파괴 확률 30% 감소"},
+ {id:"haggle",n:"흥정꾼",d:"상점 가격 -15%"},
+ {id:"chain",n:"연쇄 망치",d:"3연속 성공마다 다음 강화 +10%p"},
+ {id:"scrap",n:"고철상",d:"검을 녹일 때 가치의 30%를 골드로 받음"},
+ {id:"sense",n:"시세 감각",d:"시세 지수가 1.00 아래로 내려가지 않음"},
+ {id:"jack",n:"대박 망치",d:"성공 시 5% 확률로 2단계 상승"},
+ {id:"vault",n:"이자 금고",d:"라운드 시작 시 보유 골드의 5% 이자"}];
+const SYN=[{a:"heart",b:"long",n:"열광 세트",d:"열광 중 성공 확률 +10%p"},{a:"hand",b:"haggle",n:"상인 세트",d:"판매 수수료 0%"},{a:"insure",b:"glue",n:"안전 세트",d:"파괴 시 환급 80%"}];
+
+// ===== 공통 =====
+const $=id=>document.getElementById(id);
+const KST=9*3600e3,DAY=86400e3;
+const dayKey=()=>new Date(Date.now()+KST).toISOString().slice(0,10);
+const SEASON=Math.floor((Date.now()+KST-Date.UTC(2026,10,23))/(7*DAY))+1;
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const fmt=n=>Math.round(n).toLocaleString("ko-KR");
+function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}
+ return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return(h>>>0)/4294967296}}
+const has=id=>G.relics.includes(id);
+const syn=i=>has(SYN[i].a)&&has(SYN[i].b);
+
+let me=store.get("fg_me",null);
+let S=store.get("fg_s"+SEASON,null)||{assets:0,maxLevel:0,maxLevelAt:0,successes:0,crafted:0,bestRound:0,destroyed:0};
+let G=store.get("fg_run",null);
+let sel=null,frenzy=0,chainN=0,busy=false;
+
+let db=null;
+try{if(window.firebase&&firebaseConfig.projectId){firebase.initializeApp(firebaseConfig);db=firebase.firestore()}}catch(e){db=null}
+
+// ===== 검 =====
+const value=s=>GRADES[s.g].b*MULT[s.l];
+const saleMul=()=>G.factor*(has("hand")?1.15:1)*(1-(syn(1)?0:FEE));
+const sale=s=>Math.round(value(s)*saleMul());
+function swordSVG(g,l,big){
+  const c=`var(${GRADES[g].c})`,glow=Math.min(l/20,1);
+  return `<defs><linearGradient id="bl${big?1:0}${g}" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#333"/></linearGradient></defs>
+  <g class="blade" transform="rotate(35 100 120)">
+   <ellipse cx="100" cy="225" rx="${30+glow*30}" ry="6" fill="#000" opacity=".4"/>
+   <polygon points="100,10 114,40 114,160 86,160 86,40" fill="url(#bl${big?1:0}${g})" stroke="${c}" stroke-width="2" style="filter:drop-shadow(0 0 ${4+glow*18}px ${c})"/>
+   <line x1="100" y1="26" x2="100" y2="156" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
+   <rect x="66" y="160" width="68" height="12" rx="4" fill="#6b4a2b" stroke="${c}"/>
+   <rect x="93" y="172" width="14" height="38" rx="3" fill="#3b2516"/>
+   <circle cx="100" cy="214" r="8" fill="${c}"/></g>`;
+}
+function mkSword(rng,round){
+  const r=rng(),bias=Math.min(round*.03,.25);
+  const g=r<.5-bias?0:r<.8-bias/2?1:r<.94?2:r<.99?3:4;
+  const l=Math.floor(rng()*rng()*4);
+  return{id:Math.random().toString(36).slice(2,9),g,l,charge:0};
+}
+
+// ===== 라운드 =====
+function newRun(){
+  G={round:1,gold:START_GOLD,inv:[],relics:[],shop:[],factor:1,hammers:HAMMERS,over:false};
+  startRound(true);
+}
+function startRound(first){
+  const rng=seeded(dayKey()+"-r"+G.round);
+  G.factor=+(0.8+rng()*0.5).toFixed(2);if(has("sense"))G.factor=Math.max(1,G.factor);
+  G.shop=Array.from({length:4},()=>mkSword(rng,G.round));
+  G.hammers=HAMMERS+(has("spare")?5:0);
+  G.tax=Math.round(taxOf(G.round)*(has("book")?.9:1));
+  if(!first&&has("vault"))G.gold=Math.round(G.gold*1.05);
+  frenzy=0;chainN=0;save();
+}
+function save(){store.set("fg_run",G);store.set("fg_s"+SEASON,S)}
+function assets(){return G.gold+G.inv.reduce((a,s)=>a+sale(s),0)}
+function track(){S.assets=Math.max(S.assets,assets());S.bestRound=Math.max(S.bestRound,G.round);save()}
+
+// ===== 렌더 =====
+function renderTop(){$("tRound").textContent=G.round;$("tGold").textContent=fmt(G.gold);$("tTax").textContent=fmt(G.tax);$("tHam").textContent=G.hammers}
+function cur(){return G.inv.find(s=>s.id===sel)||null}
+function renderAnvil(){
+  if(!cur()&&G.inv.length)sel=G.inv[0].id;
+  const s=cur(),need=has("heart")?8:10;
+  $("lvl").textContent=s?"+"+s.l:"";
+  $("bigSword").innerHTML=s?swordSVG(s.g,s.l,true):'<text x="100" y="125" fill="#a8998a" text-anchor="middle" font-size="15">검이 없어요</text>';
+  if(s){
+    const rate=Math.min(.99,RATE[s.l]+bonus()),fail=s.l<5?"유지":s.l<10?(has("rune")?"유지":"1단계 하락"):`${Math.round(BREAK[s.l]*(has("glue")?.7:1)*100)}% 파괴 / 하락`;
+    $("info").innerHTML=`<span>${GRADES[s.g].n} 검</span><span class="v">+${s.l}</span><span>판매가</span><span class="v gold">${fmt(sale(s))}</span><span>성공 확률</span><span class="v">${s.l>=20?"최대":Math.round(rate*100)+"%"}</span><span>실패 시</span><span class="v">${frenzy?"보호됨 🔥":fail}</span>`;
+    $("frzBar").style.width=frenzy?"100%":Math.min(100,s.charge/need*100)+"%";
+    $("frzTxt").textContent=frenzy?`열광 중! ${frenzy}회 남음 (실패해도 손해 없음)`:`열광 게이지 ${Math.min(s.charge,need)}/${need}`;
+  }else{$("info").innerHTML='<span class="full note">상점(🏪)에서 검을 사세요.</span>';$("frzBar").style.width="0";$("frzTxt").textContent=""}
+  $("bHit").disabled=!s||G.hammers<=0||s.l>=20;
+  $("bFrenzy").disabled=!s||frenzy>0||s.charge<need;
+  $("bSell").disabled=!s;$("bSell").textContent=s?`판매 ${fmt(sale(s))}`:"판매";
+  $("bTax").textContent=`💰 세금 ${fmt(G.tax)} 내고 다음 라운드`;
+  let h="";for(let i=0;i<INV;i++){const x=G.inv[i];
+    h+=x?`<button class="slot ${x.id===sel?"on":""}" data-id="${x.id}" aria-label="${GRADES[x.g].n} +${x.l}"><svg viewBox="0 0 200 240">${swordSVG(x.g,x.l)}</svg><em>+${x.l}</em></button>`:`<div class="slot empty"></div>`}
+  $("inv").innerHTML=h;
+}
+function renderShop(){
+  $("mFactor").textContent=G.factor.toFixed(2);$("mFactor").className=G.factor>=1?"up":"down";
+  $("mFee").textContent=syn(1)?0:FEE*100;
+  $("shop").innerHTML=G.shop.map((s,i)=>s?`<div class="card"><svg viewBox="0 0 200 240">${swordSVG(s.g,s.l)}</svg><div class="t"><b style="color:var(${GRADES[s.g].c})">${GRADES[s.g].n} 검 +${s.l}</b><small>되팔면 약 ${fmt(sale(s))}</small></div><button class="btn fire" data-buy="${i}" ${G.gold<price(s)||G.inv.length>=INV?"disabled":""}>${fmt(price(s))}</button></div>`:`<div class="card"><div class="t note">판매 완료</div></div>`).join("");
+}
+const price=s=>Math.round(value(s)*G.factor*(has("haggle")?.85:1));
+function renderRelic(){
+  const list=G.relics.map(id=>RELICS.find(r=>r.id===id));
+  const syns=SYN.filter((x,i)=>syn(i));
+  $("relics").innerHTML=(syns.map(x=>`<div class="relic syn"><b>✨ ${x.n}</b><br><span class="note">${x.d}</span></div>`).join("")+list.map(r=>`<div class="relic"><b>${r.n}</b><br><span class="note">${r.d}</span></div>`).join(""))||'<p class="note">아직 유물이 없어요.</p>';
+  $("bMelt").disabled=!cur()||G.relics.length>=MAX_RELIC;
+  $("bMelt").textContent=cur()?`${GRADES[cur().g].n} +${cur().l} 녹이기${has("scrap")?` (+${fmt(value(cur())*.3)}G)`:""}`:"모루에서 검을 먼저 고르세요";
+}
+function render(){renderTop();renderAnvil();renderShop();renderRelic()}
+
+// ===== 강화 =====
+function bonus(){return(has("anvil")?.05:0)+(chainN>=3&&has("chain")?.10:0)+(frenzy&&syn(0)?.10:0)}
+function sparks(n){const st=$("stage");for(let i=0;i<n;i++){const d=document.createElement("i");d.className="spark";d.style.left="50%";d.style.top="55%";
+  d.style.setProperty("--x",(Math.random()*240-120)+"px");d.style.setProperty("--y",(Math.random()*-160)+"px");st.append(d);setTimeout(()=>d.remove(),650)}}
+function fx(c){const st=$("stage");st.className="stage";void st.offsetWidth;st.classList.add(c)}
+function vib(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+function hit(){
+  const s=cur();if(!s||G.hammers<=0||s.l>=20||busy)return;
+  busy=true;G.hammers--;fx("hit");sparks(8);
+  const need=has("heart")?8:10;if(!frenzy)s.charge++;
+  const rate=Math.min(.99,RATE[s.l]+bonus());
+  if(chainN>=3&&has("chain"))chainN=0;
+  setTimeout(()=>{
+    let msg,cls;
+    if(Math.random()<rate){
+      const jump=has("jack")&&s.l<19&&Math.random()<.05?2:1;s.l+=jump;S.successes++;chainN++;
+      msg=jump>1?`💥 대박! +${s.l} 두 단계 상승!`:`성공! +${s.l}`;cls="ok";vib(40);sparks(16);
+      if(s.l>S.maxLevel){S.maxLevel=s.l;S.maxLevelAt=Date.now()}
+      if(s.l>=15)pushEvent(`${me?.name||"누군가"}님이 ${GRADES[s.g].n} 검 +${s.l} 성공!`);
+    }else{
+      chainN=0;
+      if(has("coin")&&Math.random()<.15){G.hammers++;msg="실패… 🍀 망치 환급"}else msg="실패…";
+      if(frenzy){msg+=" (열광 보호)";cls="fail"}
+      else if(s.l<5){cls="fail"}
+      else if(s.l<10){if(!has("rune")){s.l--;msg+=` +${s.l}로 하락`}cls="fail"}
+      else if(Math.random()<BREAK[s.l]*(has("glue")?.7:1)){
+        const back=has("insure")?Math.round(value(s)*(syn(2)?.8:.5)):0;G.gold+=back;S.destroyed++;
+        msg=`💀 +${s.l} ${GRADES[s.g].n} 검 파괴!`+(back?` 보험금 ${fmt(back)}G`:"");cls="boom";vib([80,60,160]);
+        if(s.l>=12)pushEvent(`${me?.name||"누군가"}님의 +${s.l} 검이 산산조각…`);
+        G.inv=G.inv.filter(x=>x!==s);sel=null;
+      }else{s.l--;msg+=` +${s.l}로 하락`;cls="fail"}
+      vib(cls==="boom"?0:120);
+    }
+    if(frenzy){frenzy--;if(!frenzy&&cur())cur().charge=0}
+    fx(cls);$("res").textContent=msg;$("res").style.color=cls==="ok"?"var(--ok)":cls==="boom"?"var(--bad)":"var(--ink)";
+    track();render();busy=false;
+    if(cls==="boom"||S.maxLevel>=10)sync();
+  },160);
+}
+$("bHit").addEventListener("click",hit);
+$("bFrenzy").addEventListener("click",()=>{const s=cur();if(!s)return;frenzy=has("long")?5:3;$("res").textContent="🔥 열광 발동!";renderAnvil()});
+$("bSell").addEventListener("click",()=>{const s=cur();if(!s)return;
+  ask("판매할까요?",`${GRADES[s.g].n} +${s.l} → ${fmt(sale(s))}G`,()=>{G.gold+=sale(s);G.inv=G.inv.filter(x=>x!==s);sel=null;frenzy=0;$("res").textContent=`판매 완료 +${fmt(sale(s))}G`;track();render()})});
+$("inv").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(!b)return;if(sel!==b.dataset.id){sel=b.dataset.id;frenzy=0;chainN=0}renderAnvil();renderRelic()});
+$("shop").addEventListener("click",e=>{const b=e.target.closest("[data-buy]");if(!b)return;const i=+b.dataset.buy,s=G.shop[i];
+  if(!s||G.gold<price(s)||G.inv.length>=INV)return;G.gold-=price(s);G.inv.push({...s,id:Math.random().toString(36).slice(2,9)});G.shop[i]=null;S.crafted++;
+  sel=G.inv[G.inv.length-1].id;track();render();});
+$("bMelt").addEventListener("click",()=>{const s=cur();if(!s||G.relics.length>=MAX_RELIC)return;
+  ask("검을 녹일까요?",`${GRADES[s.g].n} +${s.l}을 녹여 유물 1개를 뽑아요.`,()=>{
+    const pool=RELICS.filter(r=>!has(r.id));const r=pool[Math.floor(Math.random()*pool.length)];
+    if(has("scrap"))G.gold+=Math.round(value(s)*.3);
+    G.inv=G.inv.filter(x=>x!==s);sel=null;G.relics.push(r.id);
+    if(r.id==="sense")G.factor=Math.max(1,G.factor);
+    banner(`💎 ${r.n} 획득! ${r.d}`);track();render()})});
+$("bTax").addEventListener("click",()=>{
+  if(G.gold>=G.tax){ask("세금 납부",`${fmt(G.tax)}G를 내고 ${G.round+1}라운드로 넘어가요. 남은 망치는 사라져요.`,()=>{G.gold-=G.tax;G.round++;startRound();track();sync(true);render();$("res").textContent=`${G.round}라운드 시작! 시세 ${G.factor.toFixed(2)}`})}
+  else ask("세금이 부족해요",`${fmt(G.tax-G.gold)}G가 모자라요. 이대로 내면 게임오버예요. 검을 팔아서 채워보세요.`,gameOver,"게임오버 선택");
+});
+function gameOver(){
+  track();G.over=true;save();sync(true);
+  $("overTxt").textContent=`${G.round}라운드에서 영주에게 끌려갔어요. 최종 자산 ${fmt(assets())}G. 이번 시즌 최고 자산 ${fmt(S.assets)}G.`;
+  $("dOver").showModal();
+}
+$("bNew").addEventListener("click",()=>{$("dOver").close();newRun();sel=null;render();$("res").textContent="새 대장간을 열었어요"});
+
+// ===== 다이얼로그·배너 =====
+let askCb=null;
+function ask(t,b,cb,yes="확인"){$("askT").textContent=t;$("askB").textContent=b;$("askYes").textContent=yes;askCb=cb;$("dAsk").showModal()}
+$("askYes").addEventListener("click",()=>{$("dAsk").close();askCb&&askCb()});
+$("askNo").addEventListener("click",()=>$("dAsk").close());
+function banner(t){const b=$("banner");b.textContent=t;b.classList.add("show");clearTimeout(banner.t);banner.t=setTimeout(()=>b.classList.remove("show"),3200)}
+
+// ===== 탭 =====
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(!b)return;
+  [...$("tabs").children].forEach(x=>x.classList.toggle("on",x===b));
+  ["pAnvil","pShop","pRelic","pRank"].forEach(p=>$(p).hidden=p!==b.dataset.p);
+  window.scrollTo(0,0);sync();if(b.dataset.p==="pRank")loadRank();render()});
+
+// ===== 랭킹·DB =====
+const CATS=[{k:"assets",n:"총자산",f:v=>fmt(v)+"G"},{k:"maxLevel",n:"최고 강화",f:v=>"+"+v},{k:"successes",n:"강화 성공",f:v=>fmt(v)+"회"},{k:"crafted",n:"검 구매",f:v=>fmt(v)+"자루"},{k:"bestRound",n:"최고 라운드",f:v=>v+"R"},{k:"destroyed",n:"💀 파괴",f:v=>fmt(v)+"회"}];
+let cat="assets",players=[],lastSync=0;
+$("rtabs").innerHTML=CATS.map(c=>`<button class="btn ${c.k===cat?"on":""}" data-k="${c.k}">${c.n}</button>`).join("");
+$("rtabs").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;cat=b.dataset.k;[...$("rtabs").children].forEach(x=>x.classList.toggle("on",x===b));drawRank()});
+async function sync(force){
+  if(!db||!me)return;if(!force&&Date.now()-lastSync<20000)return;lastSync=Date.now();
+  try{await db.collection("forgePlayers").doc(me.id+"_s"+SEASON).set({pid:me.id,name:me.name,season:SEASON,...S,updated:Date.now()})}catch(e){}
+}
+async function loadRank(){
+  $("seasonTitle").textContent=`시즌 ${SEASON} 주간 랭킹`;
+  if(!db){players=me?[{pid:me.id,name:me.name,...S}]:[];$("rankNote").textContent="DB 연결이 안 돼서 내 기록만 보여요.";drawRank();return}
+  $("rank").innerHTML="<li>불러오는 중…</li>";
+  try{await sync(true);const q=await db.collection("forgePlayers").where("season","==",SEASON).get();players=q.docs.map(d=>d.data());$("rankNote").textContent=`참가자 ${players.length}명 · 매주 월요일 0시 초기화`}
+  catch(e){$("rankNote").textContent="랭킹을 불러오지 못했어요."}
+  drawRank();loadHof();
+}
+function drawRank(){
+  const list=players.slice().sort((a,b)=>(b[cat]||0)-(a[cat]||0)||(cat==="maxLevel"?(a.maxLevelAt||0)-(b.maxLevelAt||0):0));
+  const ol=$("rank");ol.innerHTML="";if(!list.length){ol.innerHTML="<li>아직 기록이 없어요</li>";return}
+  const c=CATS.find(x=>x.k===cat);
+  list.forEach((p,i)=>{const li=document.createElement("li");if(me&&p.pid===me.id)li.className="me";
+    const r=document.createElement("span");r.className="r";r.textContent=i<3?["🥇","🥈","🥉"][i]:i+1;
+    const n=document.createElement("span");n.className="n";n.textContent=String(p.name||"익명");
+    const v=document.createElement("span");v.className="v";v.textContent=c.f(+p[cat]||0);
+    li.append(r,n,v);ol.append(li)});
+}
+async function loadHof(){
+  const box=$("hof");box.textContent="";
+  const h=document.createElement("b");h.textContent=`🏛️ 명예의 전당 (시즌 ${SEASON-1} 총자산)`;box.append(h);
+  if(!db||SEASON<2){const p=document.createElement("p");p.className="note";p.textContent="지난 시즌 기록이 쌓이면 여기에 1~3위가 남아요.";box.append(p);return}
+  try{const q=await db.collection("forgePlayers").where("season","==",SEASON-1).get();
+    const top=q.docs.map(d=>d.data()).sort((a,b)=>b.assets-a.assets).slice(0,3);
+    top.forEach((p,i)=>{const d=document.createElement("div");d.textContent=`${["🥇","🥈","🥉"][i]} ${p.name} · ${fmt(p.assets)}G`;box.append(d)});
+    if(!top.length){const p=document.createElement("p");p.className="note";p.textContent="지난 시즌 기록이 없어요.";box.append(p)}
+  }catch(e){}
+}
+async function pushEvent(text){if(!db)return;try{await db.collection("forgeEvents").add({text:text.slice(0,60),t:Date.now()})}catch(e){}}
+if(db){try{db.collection("forgeEvents").orderBy("t","desc").limit(1).onSnapshot(q=>{q.docChanges().forEach(c=>{const d=c.doc.data();if(c.type==="added"&&d.t>Date.now()-15000)banner("📣 "+String(d.text))})})}catch(e){}}
+$("bShare").addEventListener("click",async()=>{
+  const t=`⚒️ 대장장이의 세금 시즌${SEASON}\n총자산 ${fmt(S.assets)}G · 최고 +${S.maxLevel} · 최고 ${S.bestRound}라운드\n강화 성공 ${S.successes}회 · 파괴 ${S.destroyed}회\n${location.href.split("#")[0]}`;
+  try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(t);$("shareNote").textContent="복사했어요! 카톡에 붙여넣기 하세요."}catch(e){$("shareNote").textContent=t}
+});
+$("bName").addEventListener("click",()=>{$("iName").value=me?.name||"";$("dName").showModal()});
+$("fName").addEventListener("submit",e=>{e.preventDefault();const n=$("iName").value.trim().slice(0,12);if(!n)return;
+  if(!me)me={id:"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:n};else me.name=n;
+  store.set("fg_me",me);$("dName").close();sync(true);if(!$("pRank").hidden)loadRank()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)sync(true)});
+
+// ===== 시작 =====
+if(!G||G.over)newRun();
+render();
+if(!me)$("dName").showModal();
+}
+</script>
+</body>
+</html>
