@@ -154,12 +154,12 @@ input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;bor
       <div id="bSwords"></div>
       <button class="btn fire hammer" id="bAtk">⚔️ 공격</button>
       <div class="blog" id="bLog"></div>
-      <p class="note">라운드마다 보스 1번 도전 · 공격 10회. 처치하면 랜덤 유물 지급, 라운드가 높을수록 높은 등급이 잘 나와요.</p>
+      <p class="note">라운드마다 보스 1번 도전 · 공격 10회. 처치하면 랜덤 유물 지급, 라운드가 높을수록 높은 등급이 잘 나와요. 5라운드마다 👑 정예 보스(체력 1.6배, 보상 등급↑).</p>
     </section>
 
     <section id="pRelic" hidden>
       <h2>유물</h2>
-      <p class="note">유물은 항상 전체 적용돼요. 같은 종류를 또 얻으면 합쳐져서 강화(최대 +5)되고, 강화할수록 효과와 판매가가 올라가요. 최대 4칸.</p>
+      <p class="note">유물은 항상 전체 적용돼요. 같은 종류·같은 등급을 또 얻으면 합쳐져서 강화돼요. 등급이 높을수록 더 많이, 더 크게 강화돼요 (일반 +2 / 희귀 +3 / 영웅 +4 / 전설 +5). 최대 4칸.</p>
       <div id="pending"></div>
       <div id="myRelics"></div>
       <div class="mkt" style="margin-top:14px"><div><b style="font-size:20px">유물 상점</b><div class="note">등급은 랜덤 · 라운드마다 1회 리롤</div></div><button class="btn fire" id="bRReroll">🔄 리롤</button></div>
@@ -207,9 +207,12 @@ const firebaseConfig = {
 <script>
 {
 // ===== 밸런스 표 (여기 숫자만 바꾸면 난이도 조절) =====
-const RATE=[.95,.9,.85,.8,.75,.7,.65,.6,.55,.5,.45,.42,.4,.37,.35,.32,.3,.27,.25,.22]; // +n → +n+1 성공 확률
-const BREAK=[0,0,0,0,0,0,0,0,0,0,.2,.25,.3,.35,.4,.45,.5,.55,.6,.65]; // 실패 시 파괴 확률(+10부터)
-const MULT=[1,1.3,1.7,2.2,2.8,3.6,4.6,6,7.8,10,13,17,22,29,38,50,66,87,115,150,200]; // 단계별 가치 배율
+const MAX_LV=30,TRANS=20; // 최대 강화 +30, +20부터는 "초월" 구간
+const RATE=[.95,.9,.85,.8,.75,.7,.65,.6,.55,.5,.45,.42,.4,.37,.35,.32,.3,.27,.25,.22, // +n → +n+1 성공 확률
+ .18,.16,.14,.12,.11,.10,.09,.08,.07,.06]; // 초월 +20~+29
+const BREAK=[0,0,0,0,0,0,0,0,0,0,.2,.25,.3,.35,.4,.45,.5,.55,.6,.65, // 실패 시 파괴 확률(+10부터)
+ .68,.7,.72,.74,.76,.78,.8,.82,.84,.86]; // 초월 구간 (열광도 파괴는 못 막음)
+const MULT=[1,1.3,1.7,2.2,2.8,3.6,4.6,6,7.8,10,13,17,22,29,38,50,66,87,115,150,200,270,360,480,640,850,1130,1500,2000,2650,3500]; // 단계별 가치 배율
 const TIERS=[ // 등급 → 검 종류(기본가)
  {n:"일반",c:"--g0",w:45,s:[["녹슨 단검",60],["철검",100],["사냥꾼의 칼",140]]},
  {n:"고급",c:"--g1",w:28,s:[["강철 장검",250],["기사의 검",350],["쌍날 시미터",450]]},
@@ -234,7 +237,8 @@ const TRAITS=[ // +10 달성 시 1개 부여, 강화될수록 Lv 상승 (Lv = �
  {id:"chrono",n:"시간",d:v=>`망치질 ${v}% 확률로 망치 소모 안 함`,v:t=>Math.min(80,t*8),hidden:true},
  {id:"midas",n:"황금왕",d:v=>`판매가 +${v}%`,v:t=>t*20,hidden:true},
  {id:"fate",n:"운명",d:v=>`하락하지 않음 · 성공 시 ${v}% 확률로 2단계 상승`,v:t=>Math.min(60,t*6),hidden:true}];
-const RELIC_GRADES=[{n:"일반",c:"--g0",w:55,p:300},{n:"희귀",c:"--g2",w:28,p:800},{n:"영웅",c:"--g3",w:13,p:2000},{n:"전설",c:"--g4",w:4,p:5000}];
+// mx: 최대 강화 횟수, step: 강화 1회당 효과 증가율 (같은 등급끼리만 합성됨)
+const RELIC_GRADES=[{n:"일반",c:"--g0",w:55,p:300,mx:2,step:.3},{n:"희귀",c:"--g2",w:28,p:800,mx:3,step:.4},{n:"영웅",c:"--g3",w:13,p:2000,mx:4,step:.5},{n:"전설",c:"--g4",w:4,p:5000,mx:5,step:.6}];
 const RELICS=[ // 유물: 검 특성보다 약하지만 항상 적용. v=[일반,희귀,영웅,전설] 효과값
  {id:"sharp",n:"숫돌",d:v=>`성공 확률 +${v}%p`,v:[1,2,3,5]},
  {id:"sturdy",n:"단단한 모루",d:v=>`파괴 확률 -${v}%`,v:[3,6,10,15]},
@@ -250,11 +254,15 @@ const RELICS=[ // 유물: 검 특성보다 약하지만 항상 적용. v=[일반
 const MAX_RELIC=4,RELIC_SLOTS=3;
 // ===== 보스 =====
 const TIER_ATK=[10,20,35,60,100,160,300]; // 등급별 기본 공격력 (일반~신화, 히든)
-const DMG_MULT=[1,1.2,1.4,1.7,2,2.4,2.8,3.3,3.9,4.6,5.4,6.4,7.5,8.8,10.3,12,14,16.5,19,22,26]; // 강화 단계별 공격력 배율
+const DMG_MULT=[1,1.2,1.4,1.7,2,2.4,2.8,3.3,3.9,4.6,5.4,6.4,7.5,8.8,10.3,12,14,16.5,19,22,26,31,37,44,52,62,74,88,105,125,150]; // 강화 단계별 공격력 배율
 const BOSS_ATTACKS=10,CRIT=.1;
-const bossHp=r=>Math.round(120*Math.pow(1.55,r-1));
+// 보스 체력: 평균적인 플레이어의 10회 공격량(약 600×1.28^(r-1))을 기준으로,
+// 초반엔 강화를 좀 해야 잡히고 8라운드쯤부터는 평균보다 센 검이 있어야 잡히게 설정
+const ELITE_EVERY=5,ELITE_HP=1.6; // 5라운드마다 정예 보스 (체력 1.6배, 보상 등급↑)
+const isElite=r=>r%ELITE_EVERY===0;
+const bossHp=r=>Math.round(350*Math.pow(1.4,r-1)*(isElite(r)?ELITE_HP:1)/10)*10;
 const BOSSES=[["👺","고블린 대장"],["🐗","광포한 멧돼지"],["🧌","동굴 오우거"],["🕷️","독거미 여왕"],["💀","해골 기사"],["🐺","달빛 늑대왕"],["🧙","타락한 마법사"],["🦂","사막 전갈"],["👹","불꽃 악귀"],["🐉","와이번"],["🧊","서리 거인"],["🔥","화염 정령"],["🦑","심해 크라켄"],["😈","지옥의 군주"],["🐲","고대 용"]];
-const bossOf=r=>{const b=BOSSES[(r-1)%BOSSES.length];return{e:b[0],n:(r>BOSSES.length?"강화된 ":"")+b[1]}};
+const bossOf=r=>{const b=BOSSES[(r-1)%BOSSES.length];return{e:b[0],n:(isElite(r)?"👑 정예 ":"")+(r>BOSSES.length?"강화된 ":"")+b[1]}};
 function rewardGrade(r){const b=Math.min(r-1,12)/12;const w=[55*(1-b),28,13*(1+2*b),4*(1+6*b)];let x=Math.random()*w.reduce((a,c)=>a+c,0),g=0;while(x>w[g]){x-=w[g];g++}return g} // 라운드↑ → 높은 등급↑
 const atk=s=>Math.round(TIER_ATK[s.g]*DMG_MULT[s.l]);
 const START_GOLD=1500,HAMMERS=30,INV=8,FEE=.05,FRENZY_HITS=3;
@@ -274,7 +282,7 @@ function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h
 let me=store.get("fg_me",null);
 let S=store.get("fg2_s"+SEASON,null)||{bestRound:0,maxLevel:0,maxSword:"",maxLevelAt:0,successes:0,destroyed:0,hidden:0,bossKills:0};
 let G=store.get("fg2_run",null);
-let sel=null,busy=false; // 열광은 G.frenzy에 저장돼서 검 교체·판매·라운드 이동에도 유지
+let sel=null,busy=false; // 열광은 발동한 검(s.frz)에만 걸림. 그 검을 두드릴 때만 소모, 라운드가 넘어가도 유지
 
 let db=null;
 try{if(window.firebase&&firebaseConfig.projectId){firebase.initializeApp(firebaseConfig);db=firebase.firestore()}}catch(e){db=null}
@@ -286,12 +294,12 @@ const value=s=>TIERS[s.g].s[s.k][1]*MULT[s.l];
 const isHT=id=>!!TRAITS.find(x=>x.id===id&&x.hidden);
 const tLv=s=>!s.t?0:isHT(s.t)?Math.max(1,s.l-9):Math.max(0,s.l-9);
 // 특성은 인벤토리에 있는 모든 검의 효과가 합산돼서 전체에 적용 (팔거나 파괴되면 사라짐)
-const CAP={sturdy:60,guard:50,luck:60,leap:30,chrono:80,fate:60};
+const CAP={sharp:25,divine:30,sturdy:60,guard:50,luck:60,leap:30,chrono:80,fate:60};
 const hasT=id=>!!G&&G.inv.some(x=>x.t===id&&tLv(x)>0);
-const RELIC_MAX_LV=5;
-const RELIC_LV_EFF=[1,1.5,2,2.5,3,3.5]; // 유물 강화 단계별 효과 배율 (+0~+5)
+const rmx=r=>RELIC_GRADES[r.gr].mx;
+const reff=r=>1+RELIC_GRADES[r.gr].step*(r.lv||0); // 강화 단계별 효과 배율
 const SELL_BONUS=[.6,1.2,1.35,1.5,1.75,2]; // 판매가 = 들어간 원가 합 × 이 배율 (+0은 손해, +1부터 이득)
-const rval=r=>Math.round(RELICS.find(x=>x.id===r.id).v[r.gr]*RELIC_LV_EFF[r.lv||0]*10)/10;
+const rval=r=>Math.round(RELICS.find(x=>x.id===r.id).v[r.gr]*reff(r)*10)/10;
 function rsum(id){let v=0;for(const r of ((G&&G.relics)||[]))if(r.id===id)v+=rval(r);return v}
 function tsum(id){let v=rsum(id);for(const x of (G?G.inv:[]))if(x.t===id&&tLv(x)>0)v+=TRAITS.find(t=>t.id===id).v(tLv(x));return CAP[id]?Math.min(CAP[id],v):v}
 const taxNow=()=>Math.round(G.tax*(1-rsum("tax")/100)/10)*10;
@@ -300,7 +308,7 @@ const sale=s=>Math.round(value(s)*G.factor*(1+(tr(s,"golden")+tr(s,"midas"))/100
 const price=s=>s.hidden?HIDDEN_PRICE:Math.round(value(s)*G.factor*(1-rsum("haggle")/100));
 const needCharge=()=>{let m=10;for(const x of G.inv)if(x.t==="gale"&&tLv(x)>0)m=Math.min(m,TRAITS.find(t=>t.id==="gale").v(tLv(x)));return Math.max(3,m-Math.floor(rsum("ember")))};
 function swordSVG(s,big){
-  const g=s.hidden?0:s.g,c=`var(${TIERS[g].c})`,glow=Math.min(s.l/20,1),id="bl"+(big?"B":"")+g;
+  const g=s.hidden?0:s.g,c=`var(${TIERS[g].c})`,glow=Math.min(s.l/TRANS,1),id="bl"+(big?"B":"")+g;
   const wide=s.g>=3&&!s.hidden?6:0;
   return `<defs><linearGradient id="${id}" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#333"/></linearGradient></defs>
   <g class="blade" transform="rotate(35 100 120)">
@@ -335,11 +343,11 @@ function rollRelics(){const rng=seeded(dayKey()+"-r"+G.round+"-relic"+G.rshopN);
   G.rshop=Array.from({length:RELIC_SLOTS},()=>{const w=RELIC_GRADES.map(g=>g.w);let r=rng()*w.reduce((a,b)=>a+b,0),gr=0;while(r>w[gr]){r-=w[gr];gr++}
     return{id:RELICS[Math.floor(rng()*RELICS.length)].id,gr}})}
 const rremove=r=>Math.round((r.basis||r.paid||rprice(r))*SELL_BONUS[r.lv||0]/10)*10;
-const dupOf=r=>G.relics.find(x=>x.id===r.id&&(x.lv||0)<RELIC_MAX_LV);
+const dupOf=r=>G.relics.find(x=>x.id===r.id&&x.gr===r.gr&&(x.lv||0)<rmx(x)); // 같은 종류 + 같은 등급만 합성
 // 유물 획득: 같은 종류가 있으면 합쳐서 강화(칸 안 씀), 없으면 새 칸. 반환: "merge" | "new" | "full"
 function gainRelic(r,cost){
   const R=RELICS.find(x=>x.id===r.id),d=dupOf(r),oldSpare=Math.floor(rsum("spare"));
-  if(d){d.lv=(d.lv||0)+1;d.gr=Math.max(d.gr,r.gr);d.basis=(d.basis||d.paid||0)+cost;
+  if(d){d.lv=(d.lv||0)+1;d.basis=(d.basis||d.paid||0)+cost;
     banner(`💎 ${R.n} 강화! +${d.lv} (${R.d(rval(d))})`);}
   else if(G.relics.length<MAX_RELIC){G.relics.push({id:r.id,gr:r.gr,lv:0,basis:cost});banner(`💎 [${RELIC_GRADES[r.gr].n}] ${R.n} 획득!`)}
   else return"full";
@@ -355,12 +363,12 @@ function cur(){return G.inv.find(s=>s.id===sel)||null}
 function traitBox(s){
   if(!s.t)return s.l>=10?"":`<div class="full note">+10 달성 시 특성이 붙어요 (들고 있으면 전체 적용)</div>`;
   const T=TRAITS.find(x=>x.id===s.t),lv=tLv(s);
-  return `<div class="trait"><b>✦ ${T.n} Lv${lv||"-"}</b> ${lv?T.d(T.v(lv)):"(+10 이상에서 발동)"}${lv&&s.l<20&&tLv({...s,l:s.l+1})>lv?`<br><span class="note">다음 강화 시 → ${T.d(T.v(lv+1))}</span>`:""}</div>`;
+  return `<div class="trait"><b>✦ ${T.n} Lv${lv||"-"}</b> ${lv?T.d(T.v(lv)):"(+10 이상에서 발동)"}${lv&&s.l<MAX_LV&&tLv({...s,l:s.l+1})>lv?`<br><span class="note">다음 강화 시 → ${T.d(T.v(lv+1))}</span>`:""}</div>`;
 }
 function renderAnvil(){
   if(!cur()&&G.inv.length)sel=G.inv[0].id;
   const s=cur();
-  $("lvl").textContent=s?"+"+s.l:"";
+  $("lvl").textContent=s?(s.l>=TRANS?"초월 +":"+")+s.l:"";$("lvl").style.color=s&&s.l>=TRANS?"#ffd36b":"";
   $("sname").textContent=s?`${TIERS[s.g].n} ${nameOf(s)}`:"";$("sname").style.color=s?`var(${TIERS[s.g].c})`:"";
   $("bigSword").innerHTML=s?swordSVG(s,true):'<text x="100" y="125" fill="#a8998a" text-anchor="middle" font-size="15">검이 없어요</text>';
   if(s){
@@ -368,12 +376,12 @@ function renderAnvil(){
     const br=hasT("divine")?0:BREAK[s.l]*(1-tr(s,"sturdy")/100);
     const dn=hasT("fate")?"유지":"1단계 하락";
     const fail=s.l<5?"유지":s.l<10?dn:br?`${Math.round(br*100)}% 파괴 / ${dn}`:dn;
-    $("info").innerHTML=`<span>공격력</span><span class="v">⚔️ ${fmt(atk(s))}</span><span>판매가</span><span class="v gold">${fmt(sale(s))}</span><span>성공 확률</span><span class="v">${s.l>=20?"최대":Math.round(rate*100)+"%"}</span><span>실패 시</span><span class="v">${G.frenzy?"보호됨 🔥":fail}</span>${traitBox(s)}`;
-    $("frzBar").style.width=G.frenzy?"100%":Math.min(100,s.charge/need*100)+"%";
-    $("frzTxt").textContent=G.frenzy?`열광 중! ${G.frenzy}회 남음 (어느 검에 써도 됨, 실패해도 손해 없음)`+(s.charge?` · 이 검 게이지 ${Math.min(s.charge,need)}/${need}`:""):`열광 게이지 ${Math.min(s.charge,need)}/${need}`;
-    $("bFrenzy").disabled=s.charge<need;
+    $("info").innerHTML=`<span>공격력</span><span class="v">⚔️ ${fmt(atk(s))}</span><span>판매가</span><span class="v gold">${fmt(sale(s))}</span><span>성공 확률</span><span class="v">${s.l>=MAX_LV?"최대":Math.round(rate*100)+"%"}</span><span>실패 시</span><span class="v">${s.frz&&s.l<TRANS?"보호됨 🔥":s.frz&&br?`${Math.round(br*100)}% 파괴 / 하락 없음 🔥`:s.frz?"보호됨 🔥":fail}</span>${traitBox(s)}`;
+    $("frzBar").style.width=s.frz?"100%":Math.min(100,s.charge/need*100)+"%";
+    $("frzTxt").textContent=s.frz?`🔥 이 검 열광 중! ${s.frz}회 남음 (${s.l<TRANS?"실패해도 손해 없음":"초월 구간: 하락만 막고 파괴는 못 막음"})`:`열광 게이지 ${Math.min(s.charge,need)}/${need}`+(G.inv.some(x=>x.frz&&x!==s)?" · 다른 검에 열광 대기 중":"");
+    $("bFrenzy").disabled=!!s.frz||s.charge<need;
   }else{$("info").innerHTML='<span class="full note">상점(🏪)에서 검을 사세요.</span>';$("frzBar").style.width="0";$("frzTxt").textContent="";$("bFrenzy").disabled=true}
-  $("bHit").disabled=!s||G.hammers<=0||s.l>=20;
+  $("bHit").disabled=!s||G.hammers<=0||s.l>=MAX_LV;
   $("bSell").disabled=!s;$("bSell").textContent=s?`판매 ${fmt(sale(s))}`:"판매";
   $("bTax").textContent=`💰 세금 ${fmt(taxNow())} 내고 다음 라운드`;
   let h="";for(let i=0;i<INV;i++){const x=G.inv[i];
@@ -398,13 +406,13 @@ function renderBuffs(){
    (act.length?act.map(T=>{const v=T.id==="gale"?needCharge():tsum(T.id),n=G.inv.filter(x=>x.t===T.id&&tLv(x)>0).length;return`<span>${T.n}${n>1?` ×${n}`:""}</span><span class="v">${T.d(v)}</span>`}).join(""):'<span class="full note">+10 이상 검을 들고 있거나 유물이 있으면 효과가 전체에 적용돼요</span>');
 }
 function relicRow(r,btn){const R=RELICS.find(x=>x.id===r.id),G2=RELIC_GRADES[r.gr];
-  return`<div class="relic" style="border-color:var(${G2.c})"><div class="gem" style="color:var(${G2.c})">◆</div><div class="t"><b style="color:var(${G2.c})">[${G2.n}] ${R.n}${r.lv?` +${r.lv}`:""}</b><small>${R.d(rval(r))}${r.basis!==undefined&&r.lv!==undefined&&G.relics.includes(r)?`<br>강화 ${r.lv}/${RELIC_MAX_LV} · 판매 배율 ×${SELL_BONUS[r.lv]}`:""}</small></div>${btn}</div>`}
+  return`<div class="relic" style="border-color:var(${G2.c})"><div class="gem" style="color:var(${G2.c})">◆</div><div class="t"><b style="color:var(${G2.c})">[${G2.n}] ${R.n}${r.lv?` +${r.lv}`:""}</b><small>${R.d(rval(r))}${r.basis!==undefined&&r.lv!==undefined&&G.relics.includes(r)?`<br>강화 ${r.lv}/${rmx(r)} (효과 ×${reff(r)}) · 판매 ×${SELL_BONUS[r.lv]}`:""}</small></div>${btn}</div>`}
 function renderRelic(){
   let h="";for(let i=0;i<MAX_RELIC;i++){const r=G.relics[i];h+=r?relicRow(r,`<button class="btn ghost" data-rsell="${i}">판매<br>+${fmt(rremove(r))}G</button>`):`<div class="relic empty"><span class="note">빈 유물 칸</span></div>`}
   $("myRelics").innerHTML=h;
   $("bRReroll").textContent=G.rfree?"🔄 리롤 (1회)":"리롤 완료";$("bRReroll").disabled=!G.rfree;
-  $("rshop").innerHTML=G.rshop.map((r,i)=>r?relicRow(r,`<div style="display:grid;gap:4px;text-align:center">${dupOf(r)?`<span class="note" style="color:var(--ok)">보유 중 → +${(dupOf(r).lv||0)+1} 강화</span>`:""}<button class="btn fire" data-rbuy="${i}" ${G.gold<rprice(r)||(G.relics.length>=MAX_RELIC&&!dupOf(r))?"disabled":""}>${fmt(rprice(r))}</button></div>`):`<div class="relic empty"><span class="note">구매 완료</span></div>`).join("")+
-   (G.relics.length>=MAX_RELIC?'<p class="note">유물 칸이 가득 찼어요. 이미 가진 종류는 합쳐서 강화되니 살 수 있어요. 새 종류는 하나를 판매한 뒤에 사세요.</p>':"");
+  $("rshop").innerHTML=G.rshop.map((r,i)=>r?relicRow(r,`<div style="display:grid;gap:4px;text-align:center">${dupOf(r)?`<span class="note" style="color:var(--ok)">같은 등급 보유 → +${(dupOf(r).lv||0)+1} 강화</span>`:""}<button class="btn fire" data-rbuy="${i}" ${G.gold<rprice(r)||(G.relics.length>=MAX_RELIC&&!dupOf(r))?"disabled":""}>${fmt(rprice(r))}</button></div>`):`<div class="relic empty"><span class="note">구매 완료</span></div>`).join("")+
+   (G.relics.length>=MAX_RELIC?'<p class="note">유물 칸이 가득 찼어요. 이미 가진 종류·등급은 합쳐서 강화되니 살 수 있어요. 새 종류는 하나를 판매한 뒤에 사세요.</p>':"");
 }
 function renderBoss(){
   const B=G.boss,bo=bossOf(G.round);
@@ -430,14 +438,14 @@ function sparks(n){const st=$("stage");for(let i=0;i<n;i++){const d=document.cre
 function fx(c){const st=$("stage");st.className="stage";void st.offsetWidth;st.classList.add(c)}
 function vib(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 function hit(){
-  const s=cur();if(!s||G.hammers<=0||s.l>=20||busy)return;
+  const s=cur();if(!s||G.hammers<=0||s.l>=MAX_LV||busy)return;
   busy=true;if(!(Math.random()*100<tr(s,"chrono")))G.hammers--;fx("hit");sparks(8);
-  if(!G.frenzy)s.charge++;
+  const fz=s.frz>0;if(!fz)s.charge++;
   const rate=Math.min(.99,RATE[s.l]+tr(s,"sharp")/100+tr(s,"divine")/100);
   setTimeout(()=>{
     let msg,cls;
     if(Math.random()<rate){
-      const before=tLv(s),jump=s.l<19&&Math.random()*100<tr(s,"leap")+tr(s,"fate")?2:1;
+      const before=tLv(s),jump=s.l<MAX_LV-1&&Math.random()*100<tr(s,"leap")+tr(s,"fate")?2:1;
       s.l+=jump;S.successes++;cls="ok";vib(40);sparks(16);
       msg=jump>1?`💥 +${s.l} 두 단계 상승!`:`성공! +${s.l}`;
       if(s.l>=10&&!s.t){s.t=TRAITS.filter(x=>!x.hidden)[Math.floor(Math.random()*7)].id;const T=TRAITS.find(x=>x.id===s.t);msg+=` ✦ 특성 [${T.n}] 각성!`;banner(`✦ 특성 각성: ${T.n} — ${T.d(T.v(1))}`)}
@@ -446,12 +454,13 @@ function hit(){
         const T=TRAITS.find(x=>x.id===s.t);msg=`🌟 각성! ${old} → 히든 [${nameOf(s)}] +${s.l}`;banner(`🌟 히든 각성! ${nameOf(s)} — ${T.n}: ${T.d(T.v(tLv(s)))}`);
         pushEvent(`🌟 ${me?.name||"누군가"}님의 검이 히든 [${nameOf(s)}]로 각성!`);sync(true)}
       if(s.l>S.maxLevel){S.maxLevel=s.l;S.maxSword=fullName(s);S.maxLevelAt=Date.now()}
-      if(s.l>=15)pushEvent(`${me?.name||"누군가"}님이 ${fullName(s)} 성공!`);
+      if(s.l>=15)pushEvent(`${me?.name||"누군가"}님이 ${fullName(s)} ${s.l>TRANS?"초월 ":""}성공!`);
+      if(s.l===MAX_LV)banner(`👑 +${MAX_LV} 달성! 전설의 대장장이`);
     }else{
       cls="fail";msg="실패…";
       if(Math.random()*100<tr(s,"luck")){G.hammers++;msg+=" 🍀 망치 환급"}
       const guarded=Math.random()*100<tr(s,"guard");
-      if(G.frenzy)msg+=" (열광 보호)";
+      if(fz&&s.l<TRANS)msg+=" (열광 보호)";
       else if(s.l<5){}
       else if(guarded&&s.l>=5)msg+=" ✦ 수호 발동, 유지";
       else if(s.l<10){if(hasT("fate"))msg+=" ✦ 운명, 유지";else{s.l--;msg+=` +${s.l}로 하락`}}
@@ -459,16 +468,16 @@ function hit(){
         S.destroyed++;msg=`💀 ${fullName(s)} 파괴!`;cls="boom";vib([80,60,160]);
         if(s.l>=12||s.g>=4)pushEvent(`${me?.name||"누군가"}님의 ${fullName(s)}이 산산조각…`);
         G.inv=G.inv.filter(x=>x!==s);sel=null;
-      }else if(hasT("fate")){msg+=" ✦ 운명, 유지"}else{s.l--;msg+=` +${s.l}로 하락`}
+      }else if(fz){msg+=" (열광: 하락 방지)"}else if(hasT("fate")){msg+=" ✦ 운명, 유지"}else{s.l--;msg+=` +${s.l}로 하락`}
       if(cls==="fail")vib(120);
     }
-    if(G.frenzy)G.frenzy--;
+    if(fz&&s.frz)s.frz--;
     fx(cls);$("res").textContent=msg;$("res").style.color=cls==="ok"?"var(--ok)":cls==="boom"?"var(--bad)":"var(--ink)";
     track();render();busy=false;sync();
   },160);
 }
 $("bHit").addEventListener("click",hit);
-$("bFrenzy").addEventListener("click",()=>{const s=cur();if(!s||s.charge<needCharge(s))return;G.frenzy=(G.frenzy||0)+FRENZY_HITS;s.charge=0;save();$("res").textContent=`🔥 열광 발동! ${G.frenzy}회`;renderAnvil()});
+$("bFrenzy").addEventListener("click",()=>{const s=cur();if(!s||s.frz||s.charge<needCharge(s))return;s.frz=FRENZY_HITS;s.charge=0;save();$("res").textContent=`🔥 열광 발동! 이 검 ${s.frz}회 보호`;renderAnvil()});
 $("bSell").addEventListener("click",()=>{const s=cur();if(!s)return;const v=sale(s);
   ask("판매할까요?",`${fullName(s)} → ${fmt(v)}G`,()=>{G.gold+=v;G.inv=G.inv.filter(x=>x!==s);sel=null;$("res").textContent=`판매 완료 +${fmt(v)}G`;track();render()})});
 $("inv").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(!b)return;if(sel!==b.dataset.id)sel=b.dataset.id;renderAnvil();sync()});
@@ -486,7 +495,7 @@ $("bAtk").addEventListener("click",()=>{
   const f=document.createElement("div");f.className="dmg"+(crit?" crit":"");f.textContent=(crit?"💥":"")+fmt(d);f.style.left=(35+Math.random()*30)+"%";f.style.top="70px";
   document.querySelector(".boss").style.position="relative";document.querySelector(".boss").append(f);setTimeout(()=>f.remove(),850);
   if(B.hp<=0){B.done=true;B.won=true;S.bossKills++;
-    const gr=rewardGrade(G.round),r={id:RELICS[Math.floor(Math.random()*RELICS.length)].id,gr};r.paid=rprice(r);
+    const gr=rewardGrade(G.round+(isElite(G.round)?4:0)),r={id:RELICS[Math.floor(Math.random()*RELICS.length)].id,gr};r.paid=rprice(r);
     const R=RELICS.find(x=>x.id===r.id);
     const got=gainRelic(r,r.paid);
     if(got!=="full"){$("bRes").textContent=`🏆 처치! [${RELIC_GRADES[gr].n}] ${R.n} ${got==="merge"?"→ 합쳐서 강화!":"획득"}`}
@@ -590,9 +599,11 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)sync(true)}
 if(!G||G.over)newRun();
 if(G.free===undefined){G.free=true;G.rerolls=G.rerolls||0;G.shopN=G.shopN||0}
 if(!G.relics){G.relics=[];G.rfree=true;G.rshopN=0;rollRelics();save()}
-for(const r of (G.relics||[])){if(r.lv===undefined)r.lv=0;if(r.basis===undefined)r.basis=r.paid||rprice(r)}
+for(const r of (G.relics||[])){if(r.lv===undefined)r.lv=0;if(r.lv>rmx(r))r.lv=rmx(r);if(r.basis===undefined)r.basis=r.paid||rprice(r)}
 if(!G.boss){G.boss={hp:bossHp(G.round),max:bossHp(G.round),left:BOSS_ATTACKS,done:false,won:false,log:[]};save()}
+if(G.boss&&!G.boss.done&&G.boss.left===BOSS_ATTACKS&&G.boss.max!==bossHp(G.round)){G.boss.hp=G.boss.max=bossHp(G.round);save()}
 if(S.bossKills===undefined)S.bossKills=0;
+if(G.frenzy)delete G.frenzy;
 render();
 if(!me)$("dName").showModal();
 }
