@@ -174,8 +174,10 @@ const TIERS=[ // 등급 → 검 종류(기본가)
  {n:"영웅",c:"--g3",w:8,s:[["룬 블레이드",1800],["용린검",2400],["흑요석 대검",3000]]},
  {n:"전설",c:"--g4",w:3,s:[["태양검",5000],["폭풍의 검",7000]]},
  {n:"신화",c:"--g5",w:1,s:[["천공의 검",12000],["심연의 대검",18000]]},
- {n:"히든",c:"--g6",w:0,s:[["태초의 검",100000]]}];
-const HIDDEN_P=0.00001; // 0.001% (상점 칸마다)
+ {n:"히든",c:"--g6",w:0,s:[["태초의 검",100000],["시간의 검",80000],["황금왕의 검",120000],["운명의 검",90000]]}];
+const HIDDEN_TRAIT=["divine","chrono","midas","fate"]; // 히든 검별 고유 특성 (위 순서와 같음)
+const HIDDEN_P=0.00001; // 히든 등장 확률 0.001% (상점 칸마다, 4종 중 하나가 랜덤)
+const HIDDEN_ENH_P=0.00001; // 강화 성공 시 히든 검으로 변신할 확률 0.001%
 const HIDDEN_PRICE=1000; // 상점에선 "??? 수상한 검"으로 이 가격에 위장
 const TRAITS=[ // +10 달성 시 1개 부여, 강화될수록 Lv 상승 (Lv = 강화 - 9)
  {id:"sharp",n:"날카로움",d:v=>`성공 확률 +${v}%p`,v:t=>t},
@@ -185,7 +187,10 @@ const TRAITS=[ // +10 달성 시 1개 부여, 강화될수록 Lv 상승 (Lv = �
  {id:"luck",n:"행운",d:v=>`실패 시 ${v}% 확률로 망치 환급`,v:t=>Math.min(60,t*6)},
  {id:"leap",n:"비약",d:v=>`성공 시 ${v}% 확률로 2단계 상승`,v:t=>Math.min(30,t*3)},
  {id:"gale",n:"질풍",d:v=>`열광 충전 10→${v}회`,v:t=>Math.max(4,10-Math.ceil(t/2))},
- {id:"divine",n:"태초",d:v=>`파괴되지 않음 · 성공 확률 +${v}%p`,v:t=>t*2,hidden:true}];
+ {id:"divine",n:"태초",d:v=>`파괴되지 않음 · 성공 확률 +${v}%p`,v:t=>t*2,hidden:true},
+ {id:"chrono",n:"시간",d:v=>`망치질 ${v}% 확률로 망치 소모 안 함`,v:t=>Math.min(80,t*8),hidden:true},
+ {id:"midas",n:"황금왕",d:v=>`판매가 +${v}%`,v:t=>t*20,hidden:true},
+ {id:"fate",n:"운명",d:v=>`하락하지 않음 · 성공 시 ${v}% 확률로 2단계 상승`,v:t=>Math.min(60,t*6),hidden:true}];
 const START_GOLD=1500,HAMMERS=30,INV=8,FEE=.05,FRENZY_HITS=3;
 const taxOf=r=>Math.round(800*Math.pow(1.55,r-1)/10)*10;
 const rerollCost=n=>Math.round(50*Math.pow(1.6,n)/10)*10; // 유료 리롤 n번째 비용(게임 내내 누적)
@@ -212,9 +217,10 @@ try{if(window.firebase&&firebaseConfig.projectId){firebase.initializeApp(firebas
 const nameOf=s=>TIERS[s.g].s[s.k][0];
 const fullName=s=>`${TIERS[s.g].n} ${nameOf(s)} +${s.l}`;
 const value=s=>TIERS[s.g].s[s.k][1]*MULT[s.l];
-const tLv=s=>!s.t?0:s.t==="divine"?Math.max(1,s.l-9):Math.max(0,s.l-9);
+const isHT=id=>!!TRAITS.find(x=>x.id===id&&x.hidden);
+const tLv=s=>!s.t?0:isHT(s.t)?Math.max(1,s.l-9):Math.max(0,s.l-9);
 const tr=(s,id)=>s&&s.t===id&&tLv(s)>0?TRAITS.find(x=>x.id===id).v(tLv(s)):0;
-const sale=s=>Math.round(value(s)*G.factor*(1+tr(s,"golden")/100)*(1-FEE));
+const sale=s=>Math.round(value(s)*G.factor*(1+(tr(s,"golden")+tr(s,"midas"))/100)*(1-FEE));
 const price=s=>s.hidden?HIDDEN_PRICE:Math.round(value(s)*G.factor);
 const needCharge=s=>tr(s,"gale")||10;
 function swordSVG(s,big){
@@ -230,7 +236,7 @@ function swordSVG(s,big){
    <circle cx="100" cy="214" r="8" fill="${c}"/>${s.hidden?'<text x="100" y="100" text-anchor="middle" font-size="40" fill="#fff">?</text>':""}</g>`;
 }
 function mkSword(rng,round){
-  if(rng()<HIDDEN_P)return{g:6,k:0,l:0,charge:0,t:"divine",hidden:true};
+  if(rng()<HIDDEN_P){const k=Math.floor(rng()*4);return{g:6,k,l:0,charge:0,t:HIDDEN_TRAIT[k],hidden:true}}
   const bias=Math.min(round*.02,.2);
   const w=TIERS.slice(0,6).map((t,i)=>i===0?t.w*(1-bias*2):t.w*(1+bias*(i+1)));
   let r=rng()*w.reduce((a,b)=>a+b,0),g=0;while(r>w[g]){r-=w[g];g++}
@@ -256,7 +262,7 @@ function cur(){return G.inv.find(s=>s.id===sel)||null}
 function traitBox(s){
   if(!s.t)return s.l>=10?"":`<div class="full note">+10 달성 시 특성이 붙어요</div>`;
   const T=TRAITS.find(x=>x.id===s.t),lv=tLv(s);
-  return `<div class="trait"><b>✦ ${T.n} Lv${lv||"-"}</b> ${lv?T.d(T.v(lv)):"(+10 이상에서 발동)"}${lv&&s.l<20?`<br><span class="note">다음 강화 시 → ${T.d(T.v(lv+1))}</span>`:""}</div>`;
+  return `<div class="trait"><b>✦ ${T.n} Lv${lv||"-"}</b> ${lv?T.d(T.v(lv)):"(+10 이상에서 발동)"}${lv&&s.l<20&&tLv({...s,l:s.l+1})>lv?`<br><span class="note">다음 강화 시 → ${T.d(T.v(lv+1))}</span>`:""}</div>`;
 }
 function renderAnvil(){
   if(!cur()&&G.inv.length)sel=G.inv[0].id;
@@ -267,7 +273,8 @@ function renderAnvil(){
   if(s){
     const need=needCharge(s),rate=Math.min(.99,RATE[s.l]+tr(s,"sharp")/100+tr(s,"divine")/100);
     const br=s.t==="divine"?0:BREAK[s.l]*(1-tr(s,"sturdy")/100);
-    const fail=s.l<5?"유지":s.l<10?"1단계 하락":br?`${Math.round(br*100)}% 파괴 / 하락`:"1단계 하락";
+    const dn=s.t==="fate"?"유지":"1단계 하락";
+    const fail=s.l<5?"유지":s.l<10?dn:br?`${Math.round(br*100)}% 파괴 / ${dn}`:dn;
     $("info").innerHTML=`<span>판매가</span><span class="v gold">${fmt(sale(s))}</span><span>성공 확률</span><span class="v">${s.l>=20?"최대":Math.round(rate*100)+"%"}</span><span>실패 시</span><span class="v">${frenzy?"보호됨 🔥":fail}</span>${traitBox(s)}`;
     $("frzBar").style.width=frenzy?"100%":Math.min(100,s.charge/need*100)+"%";
     $("frzTxt").textContent=frenzy?`열광 중! ${frenzy}회 남음 (실패해도 손해 없음)`:`열광 게이지 ${Math.min(s.charge,need)}/${need}`;
@@ -301,17 +308,20 @@ function fx(c){const st=$("stage");st.className="stage";void st.offsetWidth;st.c
 function vib(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 function hit(){
   const s=cur();if(!s||G.hammers<=0||s.l>=20||busy)return;
-  busy=true;G.hammers--;fx("hit");sparks(8);
+  busy=true;if(!(Math.random()*100<tr(s,"chrono")))G.hammers--;fx("hit");sparks(8);
   if(!frenzy)s.charge++;
   const rate=Math.min(.99,RATE[s.l]+tr(s,"sharp")/100+tr(s,"divine")/100);
   setTimeout(()=>{
     let msg,cls;
     if(Math.random()<rate){
-      const before=tLv(s),jump=s.l<19&&Math.random()*100<tr(s,"leap")?2:1;
+      const before=tLv(s),jump=s.l<19&&Math.random()*100<tr(s,"leap")+tr(s,"fate")?2:1;
       s.l+=jump;S.successes++;cls="ok";vib(40);sparks(16);
-      msg=jump>1?`💥 비약! +${s.l} 두 단계 상승!`:`성공! +${s.l}`;
+      msg=jump>1?`💥 +${s.l} 두 단계 상승!`:`성공! +${s.l}`;
       if(s.l>=10&&!s.t){s.t=TRAITS.filter(x=>!x.hidden)[Math.floor(Math.random()*7)].id;const T=TRAITS.find(x=>x.id===s.t);msg+=` ✦ 특성 [${T.n}] 각성!`;banner(`✦ 특성 각성: ${T.n} — ${T.d(T.v(1))}`)}
       else if(s.t&&tLv(s)>before&&before>0){const T=TRAITS.find(x=>x.id===s.t);msg+=` ✦ ${T.n} Lv${tLv(s)}`}
+      if(s.g!==6&&Math.random()<HIDDEN_ENH_P){const old=fullName(s),k=Math.floor(Math.random()*4);s.g=6;s.k=k;s.t=HIDDEN_TRAIT[k];S.hidden++;
+        const T=TRAITS.find(x=>x.id===s.t);msg=`🌟 각성! ${old} → 히든 [${nameOf(s)}] +${s.l}`;banner(`🌟 히든 각성! ${nameOf(s)} — ${T.n}: ${T.d(T.v(tLv(s)))}`);
+        pushEvent(`🌟 ${me?.name||"누군가"}님의 검이 히든 [${nameOf(s)}]로 각성!`);sync(true)}
       if(s.l>S.maxLevel){S.maxLevel=s.l;S.maxSword=fullName(s);S.maxLevelAt=Date.now()}
       if(s.l>=15)pushEvent(`${me?.name||"누군가"}님이 ${fullName(s)} 성공!`);
     }else{
@@ -321,12 +331,12 @@ function hit(){
       if(frenzy)msg+=" (열광 보호)";
       else if(s.l<5){}
       else if(guarded&&s.l>=5)msg+=" ✦ 수호 발동, 유지";
-      else if(s.l<10){s.l--;msg+=` +${s.l}로 하락`}
+      else if(s.l<10){if(s.t==="fate")msg+=" ✦ 운명, 유지";else{s.l--;msg+=` +${s.l}로 하락`}}
       else if(s.t!=="divine"&&Math.random()<BREAK[s.l]*(1-tr(s,"sturdy")/100)){
         S.destroyed++;msg=`💀 ${fullName(s)} 파괴!`;cls="boom";vib([80,60,160]);
         if(s.l>=12||s.g>=4)pushEvent(`${me?.name||"누군가"}님의 ${fullName(s)}이 산산조각…`);
         G.inv=G.inv.filter(x=>x!==s);sel=null;
-      }else{s.l--;msg+=` +${s.l}로 하락`}
+      }else if(s.t==="fate"){msg+=" ✦ 운명, 유지"}else{s.l--;msg+=` +${s.l}로 하락`}
       if(cls==="fail")vib(120);
     }
     if(frenzy){frenzy--;if(!frenzy&&cur())cur().charge=0}
@@ -342,7 +352,7 @@ $("inv").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(!
 $("shop").addEventListener("click",e=>{const b=e.target.closest("[data-buy]");if(!b)return;const i=+b.dataset.buy,s=G.shop[i];
   if(!s||G.gold<price(s)||G.inv.length>=INV)return;G.gold-=price(s);
   const n={...s,id:Math.random().toString(36).slice(2,9)};delete n.hidden;G.inv.push(n);G.shop[i]=null;sel=n.id;
-  if(s.hidden){S.hidden++;banner("🌟 히든! 태초의 검을 손에 넣었다!");pushEvent(`🌟 ${me?.name||"누군가"}님이 히든 [태초의 검] 획득!`)}
+  if(s.hidden){S.hidden++;const hn=nameOf(s),T=TRAITS.find(x=>x.id===s.t);banner(`🌟 히든! ${hn} — ${T.n}: ${T.d(T.v(1))}`);pushEvent(`🌟 ${me?.name||"누군가"}님이 히든 [${hn}] 획득!`)}
   track();render();sync(true)});
 $("bReroll").addEventListener("click",()=>{
   if(G.free){G.free=false}else{const c=rerollCost(G.rerolls);if(G.gold<c)return;G.gold-=c;G.rerolls++}
