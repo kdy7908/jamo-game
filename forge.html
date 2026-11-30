@@ -280,8 +280,10 @@ function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h
  return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return(h>>>0)/4294967296}}
 
 let me=store.get("fg_me",null);
-let S=store.get("fg2_s"+SEASON,null)||{bestRound:0,maxLevel:0,maxSword:"",maxLevelAt:0,successes:0,destroyed:0,hidden:0,bossKills:0};
-let G=store.get("fg2_run",null);
+// 기록 초기화하려면 DATA_VER 숫자를 올리면 됨 (폰 기록·서버 기록판 모두 새로 시작)
+const DATA_VER=3,K="fg"+DATA_VER;
+let S=store.get(K+"_s"+SEASON,null)||{bestRound:0,maxLevel:0,maxSword:"",maxLevelAt:0,successes:0,destroyed:0,hidden:0,bossKills:0};
+let G=store.get(K+"_run",null);
 let sel=null,busy=false; // 열광은 발동한 검(s.frz)에만 걸림. 그 검을 두드릴 때만 소모, 라운드가 넘어가도 유지
 
 let db=null;
@@ -354,7 +356,7 @@ function gainRelic(r,cost){
   G.hammers+=Math.floor(rsum("spare"))-oldSpare;return d?"merge":"new";
 }
 const rprice=r=>Math.round(RELIC_GRADES[r.gr].p*(1+.15*(G.round-1))/10)*10;
-function save(){store.set("fg2_run",G);store.set("fg2_s"+SEASON,S)}
+function save(){store.set(K+"_run",G);store.set(K+"_s"+SEASON,S)}
 function track(){S.bestRound=Math.max(S.bestRound,G.round);save()}
 
 // ===== 렌더 =====
@@ -547,13 +549,13 @@ let players=[],lastSync=0;
 async function sync(force){
   if(!db||!me)return;if(!force&&Date.now()-lastSync<15000)return;lastSync=Date.now();
   const c=cur();
-  try{await db.collection("forgePlayers").doc(me.id+"_s"+SEASON).set({pid:me.id,name:me.name,season:SEASON,bestRound:S.bestRound,curRound:G.over?0:G.round,maxLevel:S.maxLevel,maxSword:S.maxSword,bossKills:S.bossKills||0,maxLevelAt:S.maxLevelAt,cur:c&&!G.over?fullName(c):"",hidden:S.hidden,updated:Date.now()})}catch(e){}
+  try{await db.collection("forgePlayers").doc(me.id+"_s"+SEASON+"_v"+DATA_VER).set({ver:DATA_VER,pid:me.id,name:me.name,season:SEASON,bestRound:S.bestRound,curRound:G.over?0:G.round,maxLevel:S.maxLevel,maxSword:S.maxSword,bossKills:S.bossKills||0,maxLevelAt:S.maxLevelAt,cur:c&&!G.over?fullName(c):"",hidden:S.hidden,updated:Date.now()})}catch(e){}
 }
 async function loadRank(){
   $("seasonTitle").textContent=`시즌 ${SEASON} 기록판`;
   if(!db){players=me?[{pid:me.id,name:me.name,...S,cur:cur()?fullName(cur()):""}]:[];$("rankNote").textContent="DB 연결이 안 돼서 내 기록만 보여요.";drawRank();loadHof();return}
   $("rank").innerHTML="<li>불러오는 중…</li>";
-  try{await sync(true);const q=await db.collection("forgePlayers").where("season","==",SEASON).get();players=q.docs.map(d=>d.data()).filter(p=>p.bestRound!==undefined);$("rankNote").textContent=`참가자 ${players.length}명 · 매주 월요일 0시 초기화`}
+  try{await sync(true);const q=await db.collection("forgePlayers").where("season","==",SEASON).get();players=q.docs.map(d=>d.data()).filter(p=>p.ver===DATA_VER);$("rankNote").textContent=`참가자 ${players.length}명 · 매주 월요일 0시 초기화`}
   catch(e){$("rankNote").textContent="기록을 불러오지 못했어요."}
   drawRank();loadHof();
 }
@@ -576,7 +578,7 @@ async function loadHof(){
   const h=document.createElement("b");h.textContent=`🏛️ 명예의 전당 (시즌 ${SEASON-1})`;box.append(h);
   if(!db||SEASON<2){const p=document.createElement("p");p.className="note";p.textContent="지난 시즌 기록이 쌓이면 여기에 1~3위가 남아요.";box.append(p);return}
   try{const q=await db.collection("forgePlayers").where("season","==",SEASON-1).get();
-    const top=q.docs.map(d=>d.data()).filter(p=>p.bestRound!==undefined).sort((a,b)=>b.bestRound-a.bestRound||b.maxLevel-a.maxLevel).slice(0,3);
+    const top=q.docs.map(d=>d.data()).filter(p=>p.ver===DATA_VER).sort((a,b)=>b.bestRound-a.bestRound||b.maxLevel-a.maxLevel).slice(0,3);
     top.forEach((p,i)=>{const d=document.createElement("div");d.textContent=`${["🥇","🥈","🥉"][i]} ${p.name} · ${p.bestRound}R · ${p.maxSword||"-"}`;box.append(d)});
     if(!top.length){const p=document.createElement("p");p.className="note";p.textContent="지난 시즌 기록이 없어요.";box.append(p)}
   }catch(e){}
