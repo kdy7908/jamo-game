@@ -168,7 +168,7 @@ input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;bor
 
     <section id="pRank" hidden>
       <h2 id="seasonTitle">기록판</h2>
-      <p class="note">최고 라운드 순 · 같으면 최대 강화 순</p>
+      <p class="note">클리어 먼저 한 순 → 최고 라운드 → 최대 강화 순 · 30라운드 세금까지 내면 클리어</p>
       <ol id="rank"></ol>
       <p class="note" id="rankNote"></p>
       <div class="row"><button class="btn" id="bShare">내 기록 공유</button><button class="btn ghost" id="bName">닉네임 변경</button></div>
@@ -190,7 +190,7 @@ input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;bor
 <dialog id="dName"><h2>대장장이 이름</h2><p class="note">기록판에 표시될 닉네임 (12자 이내)</p>
 <form id="fName"><input id="iName" maxlength="12" required autocomplete="off" placeholder="예: 동영"><div class="row"><button class="btn fire" type="submit">시작</button></div></form></dialog>
 <dialog id="dAsk"><h2 id="askT"></h2><p id="askB" style="white-space:pre-line"></p><div class="row"><button class="btn ghost" id="askNo">취소</button><button class="btn fire" id="askYes">확인</button></div></dialog>
-<dialog id="dOver"><h2>게임 오버</h2><p id="overTxt"></p><div class="row"><button class="btn fire" id="bNew">새 게임</button></div></dialog>
+<dialog id="dOver"><h2 id="overH">게임 오버</h2><p id="overTxt"></p><div class="row"><button class="btn fire" id="bNew">새 게임</button></div></dialog>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -256,17 +256,19 @@ const MAX_RELIC=4,RELIC_SLOTS=3;
 const TIER_ATK=[10,20,35,60,100,160,300]; // 등급별 기본 공격력 (일반~신화, 히든)
 const DMG_MULT=[1,1.2,1.4,1.7,2,2.4,2.8,3.3,3.9,4.6,5.4,6.4,7.5,8.8,10.3,12,14,16.5,19,22,26,31,37,44,52,62,74,88,105,125,150]; // 강화 단계별 공격력 배율
 const BOSS_ATTACKS=10,CRIT=.1;
-// 보스 체력: 평균적인 플레이어의 10회 공격량(약 600×1.28^(r-1))을 기준으로,
-// 초반엔 강화를 좀 해야 잡히고 8라운드쯤부터는 평균보다 센 검이 있어야 잡히게 설정
-const ELITE_EVERY=5,ELITE_HP=1.6; // 5라운드마다 정예 보스 (체력 1.6배, 보상 등급↑)
+const ELITE_EVERY=5,ELITE_HP=1.5; // 5라운드마다 정예 보스 (체력 1.5배, 보상 등급↑)
 const isElite=r=>r%ELITE_EVERY===0;
-const bossHp=r=>Math.round(350*Math.pow(1.4,r-1)*(isElite(r)?ELITE_HP:1)/10)*10;
+// 보스 체력: 평범한 플레이(영웅 +10 수준)로는 10라운드 전후까지, 이후는 +10 넘게 밀거나 상위 등급 검이 필요
+// 30라운드 최종 보스는 신화 초월(+21 이상)급 검이 있어야 처치 가능
+const bossHp=r=>Math.round(500*Math.pow(1.175,r-1)*(isElite(r)?ELITE_HP:1)/10)*10;
 const BOSSES=[["👺","고블린 대장"],["🐗","광포한 멧돼지"],["🧌","동굴 오우거"],["🕷️","독거미 여왕"],["💀","해골 기사"],["🐺","달빛 늑대왕"],["🧙","타락한 마법사"],["🦂","사막 전갈"],["👹","불꽃 악귀"],["🐉","와이번"],["🧊","서리 거인"],["🔥","화염 정령"],["🦑","심해 크라켄"],["😈","지옥의 군주"],["🐲","고대 용"]];
-const bossOf=r=>{const b=BOSSES[(r-1)%BOSSES.length];return{e:b[0],n:(isElite(r)?"👑 정예 ":"")+(r>BOSSES.length?"강화된 ":"")+b[1]}};
+const bossOf=r=>{const b=BOSSES[(r-1)%BOSSES.length];return{e:r===FINAL_ROUND?"🐉":b[0],n:r===FINAL_ROUND?"최종 보스 · 탐욕의 영주":(isElite(r)?"👑 정예 ":"")+(r>BOSSES.length?"강화된 ":"")+b[1]}};
 function rewardGrade(r){const b=Math.min(r-1,12)/12;const w=[55*(1-b),28,13*(1+2*b),4*(1+6*b)];let x=Math.random()*w.reduce((a,c)=>a+c,0),g=0;while(x>w[g]){x-=w[g];g++}return g} // 라운드↑ → 높은 등급↑
 const atk=s=>Math.round(TIER_ATK[s.g]*DMG_MULT[s.l]);
 const START_GOLD=1500,HAMMERS=30,INV=8,FEE=.05,FRENZY_HITS=3;
-const taxOf=r=>Math.round(800*Math.pow(1.55,r-1)/10)*10;
+// 세금: 시뮬레이션 기준 (특성·유물 없이 단순하게 플레이하는 봇이 중앙값 29라운드, 약 25% 클리어)
+const FINAL_ROUND=30; // 30라운드 세금까지 내면 클리어
+const taxOf=r=>Math.round(800*Math.pow(1.23,r-1)/10)*10;
 const rerollCost=n=>Math.round(50*Math.pow(1.6,n)/10)*10; // 유료 리롤 n번째 비용(게임 내내 누적)
 
 // ===== 공통 =====
@@ -282,7 +284,7 @@ function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h
 let me=store.get("fg_me",null);
 // 기록 초기화하려면 DATA_VER 숫자를 올리면 됨 (폰 기록·서버 기록판 모두 새로 시작)
 const DATA_VER=3,K="fg"+DATA_VER;
-let S=store.get(K+"_s"+SEASON,null)||{bestRound:0,maxLevel:0,maxSword:"",maxLevelAt:0,successes:0,destroyed:0,hidden:0,bossKills:0};
+let S=store.get(K+"_s"+SEASON,null)||{bestRound:0,maxLevel:0,maxSword:"",maxLevelAt:0,successes:0,destroyed:0,hidden:0,bossKills:0,clears:0,bestClearAt:0};
 let G=store.get(K+"_run",null);
 let sel=null,busy=false; // 열광은 발동한 검(s.frz)에만 걸림. 그 검을 두드릴 때만 소모, 라운드가 넘어가도 유지
 
@@ -323,7 +325,7 @@ function swordSVG(s,big){
 }
 function mkSword(rng,round){
   if(rng()<HIDDEN_P){const k=Math.floor(rng()*4);return{g:6,k,l:0,charge:0,t:HIDDEN_TRAIT[k],hidden:true}}
-  const bias=Math.min(round*.02,.2);
+  const bias=Math.min(round*.025,.3); // 라운드가 오를수록 높은 등급 검이 잘 나옴
   const w=TIERS.slice(0,6).map((t,i)=>i===0?t.w*(1-bias*2):t.w*(1+bias*(i+1)));
   let r=rng()*w.reduce((a,b)=>a+b,0),g=0;while(r>w[g]){r-=w[g];g++}
   const k=Math.floor(rng()*TIERS[g].s.length);
@@ -333,15 +335,15 @@ function mkSword(rng,round){
 // ===== 라운드·상점 =====
 function newRun(){G={round:1,gold:START_GOLD,inv:[],shop:[],relics:[],rshop:[],factor:1,hammers:HAMMERS,rerolls:0,over:false};startRound(true)}
 function startRound(first){
-  const rng=seeded(dayKey()+"-r"+G.round);
+  const rng=Math.random; // 시세·상점·유물 모두 완전 랜덤
   G.factor=+(0.8+rng()*0.5).toFixed(2);
   G.hammers=HAMMERS+Math.floor(rsum("spare"));G.tax=taxOf(G.round);G.free=true;G.shopN=0;G.rfree=true;G.rshopN=0;
   if(!first&&rsum("vault"))G.gold=Math.round(G.gold*(1+rsum("vault")/100));
   G.boss={hp:bossHp(G.round),max:bossHp(G.round),left:BOSS_ATTACKS,done:false,won:false,log:[]};
   rollShop();rollRelics();save();
 }
-function rollShop(){const rng=seeded(dayKey()+"-r"+G.round+"-s"+G.shopN);G.shop=Array.from({length:4},()=>mkSword(rng,G.round))}
-function rollRelics(){const rng=seeded(dayKey()+"-r"+G.round+"-relic"+G.rshopN);
+function rollShop(){const rng=Math.random;G.shop=Array.from({length:4},()=>mkSword(rng,G.round))}
+function rollRelics(){const rng=Math.random;
   G.rshop=Array.from({length:RELIC_SLOTS},()=>{const w=RELIC_GRADES.map(g=>g.w);let r=rng()*w.reduce((a,b)=>a+b,0),gr=0;while(r>w[gr]){r-=w[gr];gr++}
     return{id:RELICS[Math.floor(rng()*RELICS.length)].id,gr}})}
 const rremove=r=>Math.round((r.basis||r.paid||rprice(r))*SELL_BONUS[r.lv||0]/10)*10;
@@ -360,7 +362,7 @@ function save(){store.set(K+"_run",G);store.set(K+"_s"+SEASON,S)}
 function track(){S.bestRound=Math.max(S.bestRound,G.round);save()}
 
 // ===== 렌더 =====
-function renderTop(){$("tRound").textContent=G.round;$("tGold").textContent=fmt(G.gold);$("tTax").textContent=fmt(taxNow());$("tHam").textContent=G.hammers}
+function renderTop(){$("tRound").textContent=G.round+"/"+FINAL_ROUND;$("tGold").textContent=fmt(G.gold);$("tTax").textContent=fmt(taxNow());$("tHam").textContent=G.hammers}
 function cur(){return G.inv.find(s=>s.id===sel)||null}
 function traitBox(s){
   if(!s.t)return s.l>=10?"":`<div class="full note">+10 달성 시 특성이 붙어요 (들고 있으면 전체 적용)</div>`;
@@ -385,7 +387,7 @@ function renderAnvil(){
   }else{$("info").innerHTML='<span class="full note">상점(🏪)에서 검을 사세요.</span>';$("frzBar").style.width="0";$("frzTxt").textContent="";$("bFrenzy").disabled=true}
   $("bHit").disabled=!s||G.hammers<=0||s.l>=MAX_LV;
   $("bSell").disabled=!s;$("bSell").textContent=s?`판매 ${fmt(sale(s))}`:"판매";
-  $("bTax").textContent=`💰 세금 ${fmt(taxNow())} 내고 다음 라운드`;
+  $("bTax").textContent=G.round>=FINAL_ROUND?`👑 최종 세금 ${fmt(taxNow())} 내고 클리어`:`💰 세금 ${fmt(taxNow())} 내고 다음 라운드`;
   let h="";for(let i=0;i<INV;i++){const x=G.inv[i];
     h+=x?`<button class="slot ${x.id===sel?"on":""}" data-id="${x.id}" aria-label="${fullName(x)}"><svg viewBox="0 0 200 240">${swordSVG(x)}</svg>${x.t&&tLv(x)?"<u>✦</u>":""}<em>+${x.l}</em></button>`:`<div class="slot empty"></div>`}
   $("inv").innerHTML=h;
@@ -521,10 +523,19 @@ $("bReroll").addEventListener("click",()=>{
   if(G.free){G.free=false}else{const c=rerollCost(G.rerolls);if(G.gold<c)return;G.gold-=c;G.rerolls++}
   G.shopN++;rollShop();save();render()});
 $("bTax").addEventListener("click",()=>{
+  if(G.gold>=taxNow()&&G.round>=FINAL_ROUND){ask("최종 세금 납부",`${fmt(taxNow())}G를 내면 영주에게서 해방! 게임 클리어예요.`,()=>{G.gold-=taxNow();gameClear()},"클리어!");return}
   if(G.gold>=taxNow()){ask("세금 납부",`${fmt(taxNow())}G를 내고 ${G.round+1}라운드로 넘어가요. 남은 망치는 사라져요.`,()=>{G.gold-=taxNow();G.round++;startRound();track();sync(true);render();$("res").textContent=`${G.round}라운드 시작! 시세 ${G.factor.toFixed(2)}`})}
   else ask("세금이 부족해요",`${fmt(taxNow()-G.gold)}G가 모자라요. 이대로 내면 게임오버예요.\n검 판매로 최대 +${fmt(G.inv.reduce((a,x)=>a+sale(x),0))}G, 유물 판매로 최대 +${fmt(G.relics.reduce((a,r)=>a+rremove(r),0))}G를 마련할 수 있어요.`,gameOver,"게임오버 선택");
 });
+function gameClear(){
+  S.clears=(S.clears||0)+1;S.bestRound=FINAL_ROUND;S.bestClearAt=S.bestClearAt||Date.now();G.over=true;save();sync(true);
+  pushEvent(`👑 ${me?.name||"누군가"}님이 30라운드 클리어! 영주에게서 해방!`);
+  $("overH").textContent="👑 클리어!";
+  $("overTxt").textContent=`30라운드 세금을 모두 내고 영주에게서 해방됐어요! 남은 골드 ${fmt(G.gold)}G · 최대 강화 ${S.maxSword||"-"} · 보스 ${S.bossKills||0}마리. 이번 시즌 클리어 ${S.clears}회.`;
+  $("dOver").showModal();
+}
 function gameOver(){
+  $("overH").textContent="게임 오버";
   track();G.over=true;save();sync(true);
   $("overTxt").textContent=`${G.round}라운드에서 영주에게 끌려갔어요. 이번 시즌 최고 ${S.bestRound}라운드, 최대 강화 ${S.maxSword||"없음"}.`;
   $("dOver").showModal();
@@ -549,7 +560,7 @@ let players=[],lastSync=0;
 async function sync(force){
   if(!db||!me)return;if(!force&&Date.now()-lastSync<15000)return;lastSync=Date.now();
   const c=cur();
-  try{await db.collection("forgePlayers").doc(me.id+"_s"+SEASON+"_v"+DATA_VER).set({ver:DATA_VER,pid:me.id,name:me.name,season:SEASON,bestRound:S.bestRound,curRound:G.over?0:G.round,maxLevel:S.maxLevel,maxSword:S.maxSword,bossKills:S.bossKills||0,maxLevelAt:S.maxLevelAt,cur:c&&!G.over?fullName(c):"",hidden:S.hidden,updated:Date.now()})}catch(e){}
+  try{await db.collection("forgePlayers").doc(me.id+"_s"+SEASON+"_v"+DATA_VER).set({ver:DATA_VER,pid:me.id,name:me.name,season:SEASON,bestRound:S.bestRound,clears:S.clears||0,bestClearAt:S.bestClearAt||0,curRound:G.over?0:G.round,maxLevel:S.maxLevel,maxSword:S.maxSword,bossKills:S.bossKills||0,maxLevelAt:S.maxLevelAt,cur:c&&!G.over?fullName(c):"",hidden:S.hidden,updated:Date.now()})}catch(e){}
 }
 async function loadRank(){
   $("seasonTitle").textContent=`시즌 ${SEASON} 기록판`;
@@ -560,7 +571,7 @@ async function loadRank(){
   drawRank();loadHof();
 }
 function drawRank(){
-  const list=players.slice().sort((a,b)=>(b.bestRound||0)-(a.bestRound||0)||(b.maxLevel||0)-(a.maxLevel||0)||(a.maxLevelAt||0)-(b.maxLevelAt||0));
+  const list=players.slice().sort((a,b)=>(b.clears?1:0)-(a.clears?1:0)||(b.clears&&a.clears?(a.bestClearAt||0)-(b.bestClearAt||0):0)||(b.bestRound||0)-(a.bestRound||0)||(b.maxLevel||0)-(a.maxLevel||0)||(a.maxLevelAt||0)-(b.maxLevelAt||0));
   const ol=$("rank");ol.innerHTML="";if(!list.length){ol.innerHTML="<li>아직 기록이 없어요</li>";return}
   list.forEach((p,i)=>{
     const li=document.createElement("li");if(me&&p.pid===me.id)li.className="me";
@@ -568,7 +579,7 @@ function drawRank(){
     const body=document.createElement("div");body.className="body";
     const n=document.createElement("div");n.className="n";
     const a=document.createElement("span");a.textContent=String(p.name||"익명")+(p.hidden?" 🌟":"");
-    const b=document.createElement("span");b.textContent=`최고 ${p.bestRound||0}R`;n.append(a,b);
+    const b=document.createElement("span");b.textContent=p.clears?`👑 클리어${p.clears>1?` ×${p.clears}`:""}`:`최고 ${p.bestRound||0}R`;n.append(a,b);
     const d1=document.createElement("div");d1.className="d";d1.textContent="최대 강화: ";const m=document.createElement("b");m.textContent=p.maxSword||"-";d1.append(m);if(p.bossKills){d1.append(` · 보스 ${p.bossKills}마리`)}
     const d2=document.createElement("div");d2.className="d";d2.textContent="지금 강화 중: ";const c=document.createElement("b");c.textContent=p.cur?`${p.cur}${p.curRound?` (${p.curRound}R)`:""}`:"쉬는 중";d2.append(c);
     body.append(n,d1,d2);li.append(r,body);ol.append(li)});
@@ -578,7 +589,7 @@ async function loadHof(){
   const h=document.createElement("b");h.textContent=`🏛️ 명예의 전당 (시즌 ${SEASON-1})`;box.append(h);
   if(!db||SEASON<2){const p=document.createElement("p");p.className="note";p.textContent="지난 시즌 기록이 쌓이면 여기에 1~3위가 남아요.";box.append(p);return}
   try{const q=await db.collection("forgePlayers").where("season","==",SEASON-1).get();
-    const top=q.docs.map(d=>d.data()).filter(p=>p.ver===DATA_VER).sort((a,b)=>b.bestRound-a.bestRound||b.maxLevel-a.maxLevel).slice(0,3);
+    const top=q.docs.map(d=>d.data()).filter(p=>p.ver===DATA_VER).sort((a,b)=>(b.clears||0)-(a.clears||0)||b.bestRound-a.bestRound||b.maxLevel-a.maxLevel).slice(0,3);
     top.forEach((p,i)=>{const d=document.createElement("div");d.textContent=`${["🥇","🥈","🥉"][i]} ${p.name} · ${p.bestRound}R · ${p.maxSword||"-"}`;box.append(d)});
     if(!top.length){const p=document.createElement("p");p.className="note";p.textContent="지난 시즌 기록이 없어요.";box.append(p)}
   }catch(e){}
@@ -587,7 +598,7 @@ async function pushEvent(text){if(!db)return;try{await db.collection("forgeEvent
 if(db){try{db.collection("forgeEvents").orderBy("t","desc").limit(1).onSnapshot(q=>{q.docChanges().forEach(c=>{const d=c.doc.data();if(c.type==="added"&&d.t>Date.now()-15000)banner("📣 "+String(d.text))})})}catch(e){}}
 $("bShare").addEventListener("click",async()=>{
   const c=cur();
-  const t=`⚒️ 대장장이의 세금 시즌${SEASON}\n최고 ${S.bestRound}라운드\n최대 강화: ${S.maxSword||"-"}\n지금 강화 중: ${c?fullName(c):"-"}${S.hidden?"\n🌟 히든 획득!":""}\n${location.href.split("#")[0]}`;
+  const t=`⚒️ 대장장이의 세금 시즌${SEASON}\n${S.clears?`👑 30라운드 클리어 ${S.clears}회`:`최고 ${S.bestRound}/${FINAL_ROUND}라운드`}\n최대 강화: ${S.maxSword||"-"}\n지금 강화 중: ${c?fullName(c):"-"}${S.hidden?"\n🌟 히든 획득!":""}\n${location.href.split("#")[0]}`;
   try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e.name==="AbortError")return}
   try{await navigator.clipboard.writeText(t);$("shareNote").textContent="복사했어요! 카톡에 붙여넣기 하세요."}catch(e){$("shareNote").textContent=t}
 });
@@ -608,6 +619,7 @@ if(S.bossKills===undefined)S.bossKills=0;
 if(G.frenzy)delete G.frenzy;
 render();
 if(!me)$("dName").showModal();
+else setTimeout(()=>sync(true),1500); // 접속만 해도 기록판에 이름이 뜨게
 }
 </script>
 </body>
