@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>언더크롤</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 하드코어 던전, 짧고 단호한 말투
+   IDEA: 횃불 하나로 밝힌 지하 미궁 속 전투판
+   PICTURE: 픽셀 영웅 4명과 적 4명이 마주 선 일렬 전장
+   COLOUR and TYPE: 젖은 돌의 남색 바탕, 횃불 주황 강조, 피 빨강 체력 / Do Hyeon 제목
+   LAYOUT: 위 상태줄, 가운데 전장, 아래 행동 버튼과 기록 */
+:root{color-scheme:dark;--bg:#12151c;--panel:#1b2029;--line:#2c3340;--ink:#e8e4da;--dim:#9aa1ad;--torch:#f2a33a;--blood:#d9473c;--moss:#6fae5a;--mana:#5aa0e6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at 50% -10%,#2a2418 0,var(--bg) 55%) fixed,var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+h1,h2,h3,.dh{font-family:"Do Hyeon",system-ui,sans-serif;font-weight:400;margin:0;line-height:1.1}
+#app{max-width:760px;margin:0 auto;padding:14px max(3vw,12px) 40px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-bottom:12px}
+.top h1{font-size:34px;color:var(--torch);text-shadow:0 0 18px #f2a33a55;margin-right:auto}
+.chip{font-size:14px;color:var(--dim);white-space:nowrap}.chip b{color:var(--ink);font-weight:700}
+.btn{font:inherit;font-size:15px;color:var(--ink);background:#262d39;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 12px;cursor:pointer;text-align:left}
+.btn:hover:not(:disabled){border-color:var(--torch)}.btn:focus-visible{outline:2px solid var(--torch);outline-offset:2px}
+.btn:disabled{opacity:.4;cursor:not-allowed}.btn.main{background:var(--torch);color:#1a1206;border:0;font-weight:700;text-align:center}
+.btn.sel{border-color:var(--torch);box-shadow:inset 0 0 0 1px var(--torch)}
+.btn small{display:block;color:var(--dim);font-size:13px;line-height:1.3}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
+.unit{position:relative;text-align:center;padding:6px 4px 8px;border-radius:12px;background:#171b23;border:2px solid transparent;cursor:default;font-size:13px}
+.unit.act{border-color:var(--torch);box-shadow:0 0 16px #f2a33a44}.unit.tgt{border-color:var(--blood);cursor:pointer;animation:pulse 1s infinite}.unit.ally{border-color:var(--moss);cursor:pointer}
+@keyframes pulse{50%{box-shadow:0 0 14px #d9473c88}}@media(prefers-reduced-motion:reduce){.unit.tgt{animation:none}}
+.unit img{width:min(64px,100%);image-rendering:pixelated;display:block;margin:0 auto 2px;filter:drop-shadow(0 3px 0 #0008)}
+.unit .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pos{position:absolute;top:3px;left:6px;font-size:12px;color:var(--dim)}
+.bar{height:7px;background:#000;border-radius:4px;overflow:hidden;margin:3px 2px 1px}.bar i{display:block;height:100%;background:var(--blood)}
+.bar.sh i{background:var(--mana)}.hp{font-size:12px;color:var(--dim);white-space:nowrap}
+.tags{font-size:11px;color:var(--torch);min-height:15px}
+.field{background:linear-gradient(#0e1117,#151a22);border:1px solid var(--line);border-radius:16px;padding:10px;margin:8px 0}
+.vs{text-align:center;font-family:"Do Hyeon";color:var(--dim);font-size:15px;margin:6px 0}
+.log{font-size:13px;color:var(--dim);background:#0d1015;border-radius:10px;padding:8px 10px;min-height:96px;margin-top:8px}
+.log div:last-child{color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sp{flex:1}
+.hero{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center}
+.hero img{width:64px;image-rendering:pixelated}
+.cores{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.core{font-size:12px;border:1px solid #5aa0e655;color:#9fc8f2;border-radius:20px;padding:1px 8px}
+.core.empty{border-style:dashed;color:#55606f;border-color:#3a4250}
+.mini{min-height:36px;padding:4px 10px;font-size:13px}
+.sec{margin-top:16px}.sec h2{font-size:24px;margin-bottom:8px}
+.note{font-size:13px;color:var(--dim)}
+.modal{position:fixed;inset:0;background:#000b;display:grid;place-items:center;padding:16px;z-index:9}
+.modal .card{max-width:460px;width:100%}
+.banner{text-align:center;padding:18px 10px}.banner h2{font-size:40px;color:var(--torch)}
+details summary{cursor:pointer;color:var(--dim);font-size:13px;min-height:28px}
+
+/* 전투: 무대(차가운 돌) / 조작판(따뜻한 나무) 분리 */
+.bhead{display:flex;align-items:center;gap:8px;margin:0 0 8px}.bhead h2{font-size:22px;margin-right:auto}
+.scene{position:relative;border-radius:18px;overflow:hidden;padding:52px 8px 40px;border:1px solid #2b3a4a;box-shadow:inset 0 0 60px #000a}
+.scene.f0{background:radial-gradient(ellipse at 50% 0,#2f4a3a 0,transparent 60%),linear-gradient(#18242a,#0c1215 58%,#1c2a22 58.2%,#121a16)}
+.scene.f1{background:radial-gradient(ellipse at 50% 0,#4a3a28 0,transparent 60%),linear-gradient(#221c18,#110e0c 58%,#2e2419 58.2%,#1a140e)}
+.scene.f2{background:radial-gradient(ellipse at 50% 0,#1f4a52 0,transparent 60%),linear-gradient(#10232a,#081316 58%,#163238 58.2%,#0c1c20)}
+.scene .tag2{position:absolute;top:8px;font-size:12px;color:#c9d2dc;background:#0009;border-radius:20px;padding:2px 10px}
+.scene .tl{left:10px}.scene .tr{right:10px}
+.rowu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;align-items:end;min-height:112px}
+.u{position:relative;text-align:center;font-size:12px;padding:2px 0 4px;border-radius:12px;color:#f1ede4}
+.u img{width:64px;max-width:100%;image-rendering:pixelated;display:block;margin:0 auto;position:relative;z-index:1}
+.u::before{content:"";position:absolute;left:18%;right:18%;top:52px;height:12px;border-radius:50%;background:#0008;z-index:0}
+.u .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 #000;margin-top:2px}
+.u .pn{position:absolute;top:0;left:4px;font-size:11px;color:#8a96a3;z-index:2}
+.u.act::before{background:radial-gradient(#f2a33acc,#f2a33a00 70%);height:16px;top:50px}
+.u img.a1{display:none}body.tick .u img.a0{display:none}body.tick .u img.a1{display:block}
+.u.act .nm{color:var(--torch)}
+.u.tgt,.u.ally{cursor:pointer;outline:2px solid var(--blood);outline-offset:-2px;background:#d9473c1f}.u.ally{outline-color:var(--moss);background:#6fae5a1f}
+.u.tgt::after,.u.ally::after{content:"▼";position:absolute;top:-16px;left:0;right:0;color:var(--blood);font-size:13px}.u.ally::after{color:var(--moss)}
+.mid{height:22px}
+.u.warn{background:#d9473c33;box-shadow:0 0 18px #d9473c88}.u.warn .tags{color:#ffb3a8;font-weight:700}
+.ticker{position:absolute;left:0;right:0;bottom:0;background:#000b;color:#e8e4da;font-size:13px;padding:7px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud{position:sticky;bottom:0;z-index:5;margin:10px calc(-1 * max(3vw,12px)) 0;padding:12px max(3vw,12px) calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#3a2c1e,#2a2017);border-top:3px solid var(--torch);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px #0009;color:#f3ead9}
+.hud .who{display:flex;align-items:center;gap:10px;margin-bottom:8px}.hud .who img{width:64px;image-rendering:pixelated;background:#0003;border-radius:8px}
+.hud .who .dh{font-size:21px}.hud .who .note{color:#c8b89c}
+.inv{margin-left:auto;display:flex;align-items:center;gap:6px;background:#1c150e;border:1px solid #5a4630;border-radius:12px;padding:4px 6px 4px 10px}
+.inv span{font-size:12px;color:#c8b89c}
+.pot{font:inherit;min-height:40px;min-width:64px;border-radius:9px;border:1px solid #8a3b30;background:#5a1f19;color:#ffd9d2;font-weight:700;cursor:pointer}
+.pot:disabled{opacity:.4;cursor:not-allowed}.pot.sel{outline:2px solid var(--torch)}
+.hint{font-size:13px;color:#e6d6b8;background:#0003;border-radius:10px;padding:7px 10px;margin-bottom:8px;min-height:34px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px}
+.tile{font:inherit;min-height:56px;border-radius:12px;border:1px solid #6a5238;background:#4a3826;color:#fff3e0;cursor:pointer;padding:6px 6px;text-align:center;line-height:1.2}
+.tile b{display:block;font-size:15px}.tile i{font-style:normal;font-size:11px;color:#d9c3a0}
+.tile.core{background:#26384c;border-color:#3f5c7c}.tile.core i{color:#a9c6e6}
+.tile.sel{outline:2px solid var(--torch);outline-offset:1px;background:#6a4a2a}
+.tile:disabled{opacity:.35;cursor:not-allowed}.tile:focus-visible,.pot:focus-visible{outline:2px solid #fff}
+.logd{margin-top:8px}.logd .log{background:#0004;color:#d9c9ad;min-height:0}
+@media(max-width:600px){.unit{font-size:12px}.top h1{font-size:28px}.grid2.r1{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div id="app"><div class="top"><h1>언더크롤</h1><span class="chip">불러오는 중…</span></div></div>
+<script>
+// 미궁 생존기 - 게임 엔진 (브라우저/Node 공용, UI와 분리)
+(function (root) {
+'use strict';
+
+function rngFrom(seed) { // mulberry32
+  let a = seed >>> 0;
+  return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+
+// ---------- 데이터 ----------
+const RACES = {
+  giant: { name: '거인족', hp: 62, atk: 9, def: 3, spd: 3, dodge: 0.02, crit: 0.05, skills: ['slam', 'thickskin', 'berserk'], pos: '앞줄 탱커' },
+  human: { name: '인간', hp: 46, atk: 9, def: 2, spd: 5, dodge: 0.05, crit: 0.08, skills: ['slash', 'command', 'firstaid'], pos: '만능' },
+  elf:   { name: '요정족', hp: 32, atk: 11, def: 0, spd: 5, dodge: 0.08, crit: 0.08, skills: ['flame', 'chain', 'barrier'], pos: '뒷줄 마법' },
+  beast: { name: '수인족', hp: 38, atk: 9, def: 1, spd: 8, dodge: 0.12, crit: 0.18, skills: ['ambush', 'bite', 'leap'], pos: '치명타 딜러' },
+};
+
+// use: 사용 가능한 내 자리, tpos: 노릴 수 있는 상대 자리 (1=맨 앞)
+const SKILLS = {
+  slam:      { name: '내려찍기', use: [1, 2], kind: 'atk', tpos: [1, 2], pow: 1.15, stun: 0.25, desc: '앞줄 강타, 25% 기절' },
+  thickskin: { name: '두꺼운 피부', use: [1, 2], kind: 'self', desc: '1턴간 받는 피해 절반, 적 공격을 끌어옴' },
+  berserk:   { name: '광폭화', use: [1, 2], kind: 'atk', tpos: [1, 2], pow: 0.8, berserk: true, desc: '잃은 체력이 많을수록 강해지는 공격' },
+  slash:     { name: '단일베기', use: [1, 2, 3], kind: 'atk', tpos: [1, 2], pow: 1.05, desc: '앞줄 공격' },
+  command:   { name: '전술 지시', use: [1, 2, 3, 4], kind: 'ally', range: 'any', desc: '아군 하나의 다음 공격 1.5배' },
+  firstaid:  { name: '응급처치', use: [1, 2, 3, 4], kind: 'ally', range: 'adj', heal: 9, desc: '자신 또는 옆 아군 9 회복' },
+  flame:     { name: '플레임', use: [3, 4], kind: 'atk', tpos: [1, 2, 3, 4], pow: 1.2, desc: '어느 자리든 강한 마법' },
+  chain:     { name: '체인 라이트닝', use: [3, 4], kind: 'aoe', pow: 0.45, desc: '적 전체 약한 마법' },
+  barrier:   { name: '배리어', use: [2, 3, 4], kind: 'ally', range: 'any', shield: 12, desc: '아군 하나에 보호막 12' },
+  ambush:    { name: '급습', use: [1, 2, 3], kind: 'atk', tpos: [1, 2, 3], pow: 1.0, critBonus: 0.3, desc: '치명타 확률 +30%' },
+  bite:      { name: '깨물기', use: [1, 2], kind: 'atk', tpos: [1, 2], pow: 0.6, dot: { dmg: 3, turns: 3, type: '출혈' }, desc: '출혈 3×3턴' },
+  leap:      { name: '도약', use: [1, 2], kind: 'atk', tpos: [1, 2, 3], pow: 0.9, moveBack: true, desc: '공격 후 한 칸 뒤로' },
+  // 핵 액티브 스킬
+  c_shot:    { name: '원거리 사격', use: [1, 2, 3, 4], kind: 'atk', tpos: [1, 2, 3, 4], pow: 0.75, desc: '어디서든 어디로든' },
+  c_claw:    { name: '할퀴기', use: [1, 2], kind: 'multi', tpos: [1, 2], pow: 0.65, desc: '적 앞줄 둘 동시 공격' },
+  c_sting:   { name: '독침', use: [1, 2, 3, 4], kind: 'atk', tpos: [1, 2, 3], pow: 0.4, dot: { dmg: 3, turns: 3, type: '중독' }, desc: '중독 3×3턴' },
+  c_water:   { name: '치유의 물', use: [1, 2, 3, 4], kind: 'ally', range: 'any', heal: 11, desc: '아군 하나 11 회복' },
+  c_shadow:  { name: '암습', use: [1, 2, 3], kind: 'atk', tpos: [3, 4], pow: 1.2, desc: '적 뒷줄 강타' },
+};
+
+const CORES = {
+  swarm:  { name: '군집', from: '동굴쥐', passive: true, desc: '살아있는 아군 1명당 공격력 +8%' },
+  regen:  { name: '재생', from: '이끼 슬라임', passive: true, desc: '매 턴 시작 시 체력 3 회복' },
+  shot:   { name: '원거리 사격', from: '고블린 척후병', skill: 'c_shot', desc: '스킬: 어디서든 어디로든 공격' },
+  claw:   { name: '할퀴기', from: '동굴 곰', skill: 'c_claw', desc: '스킬: 적 앞줄 둘 동시 공격' },
+  undying:{ name: '불굴', from: '해골 광부', passive: true, desc: '전투당 1번 치명상을 체력 1로 버팀' },
+  sting:  { name: '독침', from: '독거미', skill: 'c_sting', desc: '스킬: 중독 공격' },
+  evade:  { name: '회피', from: '박쥐 무리', passive: true, desc: '회피율 +12%' },
+  steel:  { name: '강철 피부', from: '골렘 감독관', passive: true, desc: '받는 피해 -20%' },
+  water:  { name: '치유의 물', from: '익사한 사제', skill: 'c_water', desc: '스킬: 아군 하나 회복' },
+  shadow: { name: '암습', from: '그림자 도적', skill: 'c_shadow', desc: '스킬: 적 뒷줄 강타' },
+  guard:  { name: '수호', from: '신전 수호자', passive: true, desc: '옆 아군이 맞을 때 30% 확률로 대신 맞음' },
+  drain:  { name: '흡혈', from: '심연의 사제장', passive: true, desc: '준 피해의 25% 회복' },
+};
+
+// ai: 적 행동 패턴
+const ENEMIES = {
+  rat:     { name: '동굴쥐', hp: 9, atk: 4, def: 0, spd: 6, dodge: 0.1, core: 'swarm', gold: 3, ai: 'melee' },
+  slime:   { name: '이끼 슬라임', hp: 17, atk: 4, def: 0, spd: 2, dodge: 0, core: 'regen', gold: 4, ai: 'melee', split: 'slimelet' },
+  slimelet:{ name: '꼬마 슬라임', hp: 7, atk: 3, def: 0, spd: 3, dodge: 0, core: null, gold: 1, ai: 'melee' },
+  goblin:  { name: '고블린 척후병', hp: 13, atk: 5, def: 0, spd: 5, dodge: 0.08, core: 'shot', gold: 5, ai: 'ranged' },
+  bear:    { name: '동굴 곰', hp: 85, atk: 8, def: 2, spd: 4, dodge: 0, core: 'claw', gold: 40, ai: 'bear', boss: true },
+  skeleton:{ name: '해골 광부', hp: 22, atk: 6, def: 2, spd: 3, dodge: 0, core: 'undying', gold: 6, ai: 'melee', revive: true },
+  spider:  { name: '독거미', hp: 16, atk: 5, def: 0, spd: 7, dodge: 0.1, core: 'sting', gold: 6, ai: 'poison' },
+  bat:     { name: '박쥐 무리', hp: 12, atk: 5, def: 0, spd: 9, dodge: 0.3, core: 'evade', gold: 5, ai: 'ranged' },
+  golem:   { name: '골렘 감독관', hp: 150, atk: 10, def: 5, spd: 2, dodge: 0, core: 'steel', gold: 90, ai: 'golem', boss: true },
+  priest:  { name: '익사한 사제', hp: 20, atk: 4, def: 0, spd: 4, dodge: 0.05, core: 'water', gold: 8, ai: 'healer' },
+  rogue:   { name: '그림자 도적', hp: 18, atk: 8, def: 0, spd: 8, dodge: 0.15, core: 'shadow', gold: 8, ai: 'backstab' },
+  warden:  { name: '신전 수호자', hp: 32, atk: 6, def: 4, spd: 2, dodge: 0, core: 'guard', gold: 8, ai: 'melee', protector: true },
+  abyss:   { name: '심연의 사제장', hp: 175, atk: 10, def: 3, spd: 5, dodge: 0.05, core: 'drain', gold: 160, ai: 'abyss', boss: true },
+};
+
+const FLOORS = [
+  { name: '1층 이끼 동굴', scale: { hp: 2.5, atk: 2.5 }, goldMult: 3, groups: [['rat', 'rat', 'rat'], ['slime', 'goblin'], ['rat', 'slime', 'goblin'], ['slime', 'slime', 'goblin'], ['rat', 'rat', 'goblin']], boss: ['bear', 'rat'] },
+  { name: '2층 버려진 광산', scale: { hp: 1.75, atk: 1.75 }, goldMult: 4, groups: [['skeleton', 'spider'], ['bat', 'bat', 'spider'], ['skeleton', 'skeleton', 'bat'], ['skeleton', 'spider', 'bat'], ['spider', 'spider', 'bat']], boss: ['golem', 'skeleton'] },
+  { name: '3층 가라앉은 신전', scale: { hp: 1.5, atk: 1.5 }, goldMult: 5, groups: [['warden', 'priest', 'rogue'], ['rogue', 'rogue', 'priest'], ['warden', 'warden', 'priest'], ['warden', 'rogue', 'priest', 'rogue'], ['warden', 'priest', 'priest']], boss: ['warden', 'abyss', 'priest'] },
+];
+const BATTLES_PER_FLOOR = 3;
+
+const SHOP = {
+  potion: { name: '회복 물약', cost: 20, heal: 15 },
+  weapons: [{ name: '낡은 검', atk: 0, cost: 0 }, { name: '강철 무기', atk: 2, cost: 30 }, { name: '정예 무기', atk: 4, cost: 80 }, { name: '룬 무기', atk: 7, cost: 180 }],
+  armors:  [{ name: '천옷', def: 0, cost: 0 },   { name: '가죽 갑옷', def: 1, cost: 30 }, { name: '사슬 갑옷', def: 2, cost: 80 }, { name: '판금 갑옷', def: 4, cost: 180 }],
+};
+const INN_COST_PER_HP = 0.5;   // 여관: 잃은 체력 2당 1골드
+const HIRE_COST = 40;
+const MAX_POTIONS = 3;
+const MAX_CORES = 3;
+const ROUND_CAP = 80;
+const ENRAGE_ROUND = 25;       // 이후 매 라운드 적 공격력 +10%, 회복 불가
+const REPEAT_MULT = 0.5;      // 이미 정복한 층 골드 배율(파밍 억제)
+
+// ---------- 유닛 ----------
+let uid = 0;
+function makeHero(race, name) {
+  const r = RACES[race];
+  return { id: 'h' + (++uid), side: 'h', race, name: name || r.name, maxhp: r.hp, hp: r.hp, base: { atk: r.atk, def: r.def, spd: r.spd, dodge: r.dodge, crit: r.crit },
+    skills: r.skills.slice(), cores: [], weapon: 0, armor: 0, st: freshStatus(), kills: 0 };
+}
+function makeEnemy(key, sc) {
+  const e = ENEMIES[key]; sc = sc || { hp: 1, atk: 1 };
+  const hp = Math.round(e.hp * sc.hp);
+  return { id: 'e' + (++uid), side: 'e', key, name: e.name, maxhp: hp, hp, base: { atk: e.atk * sc.atk, def: e.def, spd: e.spd, dodge: e.dodge, crit: 0.05 },
+    boss: !!e.boss, cores: [], st: freshStatus(), revived: false };
+}
+function freshStatus() { return { stun: 0, guard: 0, taunt: 0, buff: 0, shield: 0, dots: [], undyingUsed: false, charge: 0 }; }
+function hasCore(u, c) { return u.cores && u.cores.indexOf(c) >= 0; }
+function stat(u, k, B) {
+  let v = u.base[k];
+  if (u.side === 'h') {
+    if (k === 'atk') v += SHOP.weapons[u.weapon].atk;
+    if (k === 'def') v += SHOP.armors[u.armor].def;
+    if (k === 'dodge' && hasCore(u, 'evade')) v += 0.12;
+    if (k === 'atk' && hasCore(u, 'swarm') && B) v *= 1 + 0.08 * (B.heroes.length - 1);
+  }
+  return v;
+}
+function heroSkills(u) { // 기본 3 + 핵 액티브
+  const s = u.skills.slice();
+  u.cores.forEach(c => { if (CORES[c].skill) s.push(CORES[c].skill); });
+  return s;
+}
+
+// ---------- 전투 ----------
+function newBattle(heroes, enemyKeys, seed, floor, potions) {
+  heroes.forEach(h => { h.st = freshStatus(); });
+  const sc = FLOORS[floor || 0].scale;
+  const B = { heroes, sc, gm: FLOORS[floor || 0].goldMult || 1, floor: floor || 0, enemies: enemyKeys.map(k => makeEnemy(k, sc)), round: 0, queue: [], log: [],
+    rs: (seed || Date.now()) >>> 0, potions: potions || 0, over: false, result: null, drops: [], gold: 0, killed: [] };
+  B.potionsIn = B.potions;
+  bindRng(B);
+  nextRound(B);
+  return B;
+}
+// 저장 가능한 난수(상태를 B.rs에 보관) - 새로고침으로 결과를 다시 굴리는 세이브 스컴 방지
+function bindRng(B) { Object.defineProperty(B, 'rng', { enumerable: false, configurable: true, value: function () { let a = B.rs | 0; a = a + 0x6D2B79F5 | 0; B.rs = a >>> 0;
+  let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; } }); }
+// 전투 저장/복원: 대기열은 id로 보관
+function packBattle(B) { const o = Object.assign({}, B); o.queue = B.queue.map(u => u.id); return o; }
+function unpackBattle(o) { const B = o; bindRng(B); const all = B.heroes.concat(B.enemies); B.queue = o.queue.map(id => all.find(u => u.id === id)).filter(Boolean);
+  uid = Math.max(uid, ...all.map(u => +u.id.slice(1) || 0)); return B; }
+function side(B, u) { return u.side === 'h' ? B.heroes : B.enemies; }
+function foes(B, u) { return u.side === 'h' ? B.enemies : B.heroes; }
+function pos(B, u) { return side(B, u).indexOf(u) + 1; }
+function alive(u) { return u.hp > 0; }
+function log(B, t) { B.log.push(t); if (B.log.length > 200) B.log.shift(); }
+
+function nextRound(B) {
+  B.round++;
+  const all = B.heroes.concat(B.enemies);
+  if (B.round === ENRAGE_ROUND) log(B, '미궁이 요동친다! 적들이 격노했다.');
+  B.queue = all.map(u => ({ u, k: stat(u, 'spd') + B.rng() * 3 })).sort((a, b) => b.k - a.k).map(x => x.u);
+  if (B.round > ROUND_CAP) { B.over = true; B.result = 'stalemate'; log(B, '전투가 너무 길어져 교착 상태로 끝났습니다.'); }
+}
+
+// 다음 행동할 유닛을 꺼냄 (턴 시작 처리 포함). 없으면 null(전투 종료)
+function nextActor(B) {
+  while (!B.over) {
+    if (!B.queue.length) { nextRound(B); continue; }
+    const u = B.queue.shift();
+    if (!alive(u) || side(B, u).indexOf(u) < 0) continue;
+    // 턴 시작: 지속피해, 재생, 상태 감소
+    u.st.guard = 0; u.st.taunt = Math.max(0, u.st.taunt - 1);
+    if (u.st.dots.length) {
+      let total = 0; u.st.dots.forEach(d => { total += d.dmg; d.turns--; });
+      u.st.dots = u.st.dots.filter(d => d.turns > 0);
+      applyRaw(B, u, total, null, '지속 피해');
+      if (checkEnd(B) || !alive(u)) continue;
+    }
+    if (hasCore(u, 'regen') && u.hp < u.maxhp) { u.hp = Math.min(u.maxhp, u.hp + 3); }
+    if (u.st.stun > 0) { u.st.stun--; log(B, u.name + ' 기절해서 행동하지 못함'); continue; }
+    return u;
+  }
+  return null;
+}
+
+function checkEnd(B) {
+  if (B.over) return true;
+  if (!B.enemies.length) { B.over = true; B.result = 'win'; }
+  else if (!B.heroes.length) { B.over = true; B.result = 'lose'; }
+  return B.over;
+}
+
+function kill(B, u, by) {
+  const arr = side(B, u); const i = arr.indexOf(u);
+  if (u.side === 'e') {
+    const E = ENEMIES[u.key];
+    if (E.revive && !u.revived) { u.revived = true; u.hp = Math.round(u.maxhp * 0.5); log(B, u.name + ' 다시 일어났다!'); return; }
+    arr.splice(i, 1);
+    B.gold += E.gold * B.gm;
+    if (by && by.side === 'h') by.kills++;
+    if (E.core) { const p = E.boss ? 1 : 0.05; if (B.rng() < p) { B.drops.push(E.core); log(B, CORES[E.core].name + ' 핵을 얻었다!'); } }
+    if (E.split && arr.length < 4) { const s = makeEnemy(E.split, B.sc); arr.splice(i, 0, s); log(B, '슬라임이 갈라졌다'); }
+    B.killed = B.killed || []; B.killed.push(u.key);
+  } else {
+    arr.splice(i, 1); u.dead = true; log(B, u.name + ' 사망...');
+  }
+}
+
+function applyRaw(B, t, dmg, src, label) {
+  if (t.st.shield > 0) { const a = Math.min(t.st.shield, dmg); t.st.shield -= a; dmg -= a; }
+  t.hp -= dmg;
+  if (t.hp <= 0) {
+    if (hasCore(t, 'undying') && !t.st.undyingUsed) { t.st.undyingUsed = true; t.hp = 1; log(B, t.name + ' 불굴로 버텼다!'); }
+    else { t.hp = 0; kill(B, t, src); }
+  }
+  checkEnd(B);
+  return dmg;
+}
+
+// 실제 피해 계산 + 적용. 반환: 준 피해
+function hit(B, a, t, pow, opt) {
+  opt = opt || {};
+  // 수호: 옆 아군이 대신 맞음
+  const tside = side(B, t); const ti = tside.indexOf(t);
+  for (const n of [tside[ti - 1], tside[ti + 1]]) {
+    if (!n || n === t) continue;
+    const prot = (n.side === 'h' && hasCore(n, 'guard')) ? 0.3 : (n.side === 'e' && ENEMIES[n.key].protector ? 0.5 : 0);
+    if (prot && B.rng() < prot) { log(B, n.name + '이(가) ' + t.name + ' 대신 맞음'); t = n; break; }
+  }
+  if (B.rng() < stat(t, 'dodge')) { log(B, t.name + ' 회피'); return 0; }
+  let atk = stat(a, 'atk', B);
+  if (a.side === 'e' && B.round >= ENRAGE_ROUND) atk *= 1 + 0.1 * (B.round - ENRAGE_ROUND + 1);
+  if (a.st.buff) { atk *= 1.5; a.st.buff = 0; }
+  if (opt.berserk) atk *= 1 + 1.4 * (1 - a.hp / a.maxhp);
+  let d = atk * pow * (0.85 + B.rng() * 0.3);
+  const crit = B.rng() < stat(a, 'crit') + (opt.critBonus || 0);
+  if (crit) d *= 1.5;
+  d -= stat(t, 'def');
+  if (t.st.guard) d *= 0.5;
+  if (hasCore(t, 'steel')) d *= 0.8;
+  d = Math.max(1, Math.round(d));
+  const dealt = applyRaw(B, t, d, a);
+  log(B, a.name + ' → ' + t.name + ' ' + d + (crit ? ' 치명타!' : ''));
+  if ((hasCore(a, 'drain') || (a.side === 'e' && opt.drain)) && !(a.side === 'e' && B.round >= ENRAGE_ROUND)) { const h = Math.max(1, Math.round(d * (opt.drain || 0.25))); a.hp = Math.min(a.maxhp, a.hp + h); }
+  if (alive(t) && side(B, t).indexOf(t) >= 0) {
+    if (opt.stun && B.rng() < opt.stun && !t.boss) { t.st.stun = 1; log(B, t.name + ' 기절!'); }
+    if (opt.dot) t.st.dots.push({ dmg: opt.dot.dmg, turns: opt.dot.turns, type: opt.dot.type });
+  }
+  return dealt;
+}
+
+// 영웅이 할 수 있는 행동 목록: {skill, target(유닛 또는 null)}
+function legalActions(B, h) {
+  const p = pos(B, h); const out = [];
+  heroSkills(h).forEach(sid => {
+    const S = SKILLS[sid];
+    if (S.use.indexOf(p) < 0) return;
+    if (S.kind === 'atk') {
+      let targets = B.enemies.filter((e, i) => S.tpos.indexOf(i + 1) >= 0);
+      targets.forEach(t => out.push({ skill: sid, target: t }));
+    } else if (S.kind === 'multi') { if (B.enemies.length) out.push({ skill: sid, target: null });
+    } else if (S.kind === 'aoe') { if (B.enemies.length) out.push({ skill: sid, target: null });
+    } else if (S.kind === 'self') { out.push({ skill: sid, target: h });
+    } else if (S.kind === 'ally') {
+      B.heroes.forEach((a, i) => { if (S.range === 'adj' && Math.abs(i + 1 - p) > 1) return; if (sid === 'command' && a === h) return; out.push({ skill: sid, target: a }); });
+    }
+  });
+  if (B.potions > 0) B.heroes.forEach(a => { if (a.hp < a.maxhp) out.push({ skill: 'potion', target: a }); }); // 물약: 턴 소모
+  out.push({ skill: 'move', target: null }); // 자리 바꾸기(뒤 아군과)
+  return out;
+}
+
+function swap(arr, i, j) { if (i < 0 || j < 0 || i >= arr.length || j >= arr.length) return false; const t = arr[i]; arr[i] = arr[j]; arr[j] = t; return true; }
+
+function heroAct(B, h, act) {
+  // 위치·보유 스킬 검증 (UI 조작으로 불가능한 행동 차단)
+  if (act.skill !== 'move' && act.skill !== 'potion') { const S = SKILLS[act.skill]; if (!S || heroSkills(h).indexOf(act.skill) < 0 || S.use.indexOf(pos(B, h)) < 0) return false;
+    if (S.kind === 'atk' && S.tpos.indexOf(B.enemies.indexOf(act.target) + 1) < 0) return false; }
+  if (act.skill === 'potion') { const t = act.target; if (!(B.potions > 0) || !t || B.heroes.indexOf(t) < 0 || t.hp >= t.maxhp) return false;
+    B.potions--; t.hp = Math.min(t.maxhp, t.hp + SHOP.potion.heal); log(B, h.name + ' → ' + t.name + ' 물약 (' + SHOP.potion.heal + ' 회복)'); return; }
+  if (act.skill === 'move') { const i = B.heroes.indexOf(h); if (!swap(B.heroes, i, i + 1)) swap(B.heroes, i, i - 1); log(B, h.name + ' 자리 이동'); return; }
+  const S = SKILLS[act.skill];
+  if (S.kind === 'atk') {
+    if (!act.target || B.enemies.indexOf(act.target) < 0) return; // 무효 대상 방지
+    hit(B, h, act.target, S.pow, S);
+    if (S.moveBack) { const i = B.heroes.indexOf(h); if (i >= 0) swap(B.heroes, i, i + 1); }
+  } else if (S.kind === 'multi') { B.enemies.filter((e, i) => S.tpos.indexOf(i + 1) >= 0).slice().forEach(t => { if (!B.over && B.enemies.indexOf(t) >= 0) hit(B, h, t, S.pow, S); });
+  } else if (S.kind === 'aoe') { B.enemies.slice().forEach(t => { if (!B.over && B.enemies.indexOf(t) >= 0) hit(B, h, t, S.pow, S); });
+  } else if (S.kind === 'self') { h.st.guard = 1; h.st.taunt = 2; log(B, h.name + ' 두꺼운 피부!');
+  } else if (S.kind === 'ally') {
+    const t = act.target; if (!t || B.heroes.indexOf(t) < 0) return;
+    if (S.heal) { t.hp = Math.min(t.maxhp, t.hp + S.heal); log(B, t.name + ' ' + S.heal + ' 회복'); }
+    if (S.shield) { t.st.shield = Math.min(24, t.st.shield + S.shield); log(B, t.name + ' 보호막'); } // 보호막 상한 24
+    if (act.skill === 'command') { if (t === h) return; t.st.buff = 1; log(B, t.name + ' 전술 지시 받음'); }
+  }
+}
+
+// 적 AI
+function pickTarget(B, list) {
+  const taunt = list.filter(h => h.st.taunt > 0);
+  if (taunt.length) return taunt[0];
+  return list[Math.floor(B.rng() * list.length)];
+}
+function weakest(B, list) { const taunt = list.filter(h => h.st.taunt > 0); if (taunt.length) return taunt[0];
+  return list.slice().sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0]; }
+// 예고 공격: 충전 → 다음 행동에 강공. 도발 중인 아군이 있으면 그 아군이 혼자 받음
+function chargedOrStart(B, e, startP, msg, fire) {
+  if (e.st.charge) { e.st.charge = 0; fire(); return true; }
+  if (B.rng() < startP) { e.st.charge = 1; log(B, msg); return true; }
+  return false;
+}
+function enemyAct(B, e) {
+  const H = B.heroes; if (!H.length) return;
+  const p = pos(B, e); const ai = ENEMIES[e.key].ai;
+  const front = H.slice(0, 2), back = H.slice(2);
+  if (ai === 'healer') {
+    const hurt = B.enemies.filter(x => x !== e && x.hp < x.maxhp * 0.6).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0];
+    if (hurt && B.rng() < 0.6 && B.round < ENRAGE_ROUND) { const amt = hurt.boss ? 6 : 9; hurt.hp = Math.min(hurt.maxhp, hurt.hp + amt); log(B, e.name + ' → ' + hurt.name + ' ' + amt + ' 회복'); return; }
+    hit(B, e, pickTarget(B, H), 1.0); return;
+  }
+  if (ai === 'ranged') { hit(B, e, e.key === 'goblin' ? weakest(B, H) : pickTarget(B, H), 1.0); return; }
+  if (ai === 'poison') { hit(B, e, pickTarget(B, H.slice(0, 3)), 0.6, { dot: { dmg: 3, turns: 3, type: '중독' } }); return; }
+  if (ai === 'backstab') { const t = back.length ? weakest(B, back) : weakest(B, H); hit(B, e, t, 1.15); return; }
+  if (ai === 'bear') {
+    if (chargedOrStart(B, e, 0.45, '⚠ 동굴 곰이 앞발을 치켜든다! (다음 행동: 앞줄 강타)', () => {
+      const tank = H.filter(h => h.st.taunt > 0)[0];
+      if (tank) { log(B, tank.name + '이(가) 곰의 일격을 혼자 받아낸다!'); hit(B, e, tank, 1.7); }
+      else { log(B, '동굴 곰의 강력한 휘두르기!'); front.slice().forEach(t => { if (!B.over) hit(B, e, t, 1.5); }); } })) return;
+    hit(B, e, pickTarget(B, front), 1.0); return; }
+  if (ai === 'golem') {
+    if (chargedOrStart(B, e, 0.4, '⚠ 골렘이 주먹을 높이 든다! (다음 행동: 파티 전체 지면 강타)', () => { log(B, '골렘의 지면 강타!'); H.slice().forEach(t => { if (!B.over) hit(B, e, t, t.st.taunt ? 0.5 : 0.95, { stun: 0.25 }); }); })) return;
+    hit(B, e, pickTarget(B, front), 1.15); return; }
+  if (ai === 'abyss') {
+    if (chargedOrStart(B, e, 0.35, '⚠ 사제장이 저주를 읊기 시작한다! (다음 행동: 파티 전체 저주)', () => { log(B, '심연의 저주! 파티 전체 7 피해'); H.slice().forEach(t => { if (!B.over) applyRaw(B, t, 7, e); }); })) return;
+    hit(B, e, weakest(B, H), 1.2, { drain: 0.5 });
+    return;
+  }
+  // melee: 앞줄 공격, 뒤에 있으면 약하게
+  if (p <= 2) hit(B, e, pickTarget(B, front), 1.0); else hit(B, e, pickTarget(B, front), 0.6);
+}
+
+// ---------- 핵 ----------
+function canAbsorb(h, core) { return h.cores.indexOf(core) < 0; } // 같은 핵 중복 금지
+function absorb(h, core, replaceIdx) {
+  if (!canAbsorb(h, core)) return false;
+  if (h.cores.length < MAX_CORES) { h.cores.push(core); return true; }
+  if (replaceIdx == null || replaceIdx < 0 || replaceIdx >= MAX_CORES) return false;
+  h.cores[replaceIdx] = core; return true;
+}
+
+// ---------- 런(던전) / 도시 ----------
+function syncUid(G) { const ids = G.party.map(h => +h.id.slice(1) || 0); uid = Math.max(uid, ...ids, 0); }
+function newGame() {
+  uid = 0;
+  return { gold: 120, potions: 2, party: [makeHero('giant', '바르그'), makeHero('beast', '루카'), makeHero('human', '에단'), makeHero('elf', '실레아')],
+    storage: { weapons: [], armors: [] }, notes: {}, dead: [], best: 0, cleared: false, trips: 0, hires: 0 };
+}
+function noteKill(G, key) { const n = G.notes[key] || (G.notes[key] = { seen: 0, kills: 0 }); n.kills++; }
+function noteSeen(G, key) { const n = G.notes[key] || (G.notes[key] = { seen: 0, kills: 0 }); n.seen++; }
+function noteLevel(G, key) { const n = G.notes[key]; if (!n) return 0; return n.kills >= 3 ? 2 : n.kills >= 1 ? 1 : 0; } // 0=??? 1=체력 공개 2=약점·핵 공개
+
+function encounter(floor, idx, rng) {
+  const F = FLOORS[floor];
+  if (idx >= BATTLES_PER_FLOOR) return F.boss.slice();
+  return F.groups[Math.floor(rng() * F.groups.length)].slice();
+}
+
+function innCost(G) { return Math.ceil(G.party.reduce((s, h) => s + (h.maxhp - h.hp), 0) * INN_COST_PER_HP); }
+function rest(G) { const c = innCost(G); if (G.gold < c) return false; G.gold -= c; G.party.forEach(h => { h.hp = h.maxhp; }); return true; }
+function buyPotion(G) { if (G.potions >= MAX_POTIONS || G.gold < SHOP.potion.cost) return false; G.gold -= SHOP.potion.cost; G.potions++; return true; }
+function buyGear(G, h, kind, tier) {
+  const list = kind === 'w' ? SHOP.weapons : SHOP.armors; const cur = kind === 'w' ? h.weapon : h.armor;
+  if (tier <= cur || !list[tier] || G.gold < list[tier].cost) return false;
+  G.gold -= list[tier].cost; if (kind === 'w') h.weapon = tier; else h.armor = tier; return true;
+}
+function hire(G, race) { if (G.party.length >= 4 || G.gold < HIRE_COST) return false; G.gold -= HIRE_COST; G.hires++; G.party.push(makeHero(race)); return true; }
+// 전멸 후 소프트락 방지: 파티가 비면 길드가 견습 4명을 무료로 보내줌
+// 일부러 전멸시켜 공짜 고용하는 악용 방지: 고용비 4명분 이상 있으면 지급 안 함
+function rookies(G) { if (G.party.length || G.gold >= HIRE_COST * 4) return false; ['giant', 'beast', 'human', 'elf'].forEach(r => G.party.push(makeHero(r, '견습 ' + RACES[r].name))); G.rookieCalls = (G.rookieCalls || 0) + 1; return true; }
+function usePotion(G, h) { if (G.potions <= 0 || !h || h.hp <= 0) return false; G.potions--; h.hp = Math.min(h.maxhp, h.hp + SHOP.potion.heal); return true; }
+
+// 전투 결과 반영: 사망자 정리(핵·장비 소실), 골드
+function settle(G, B, run) {
+  if (B.potions != null && B.potionsIn != null) G.potions = B.potions;
+  G.party.filter(h => h.dead).forEach(h => { G.dead.push({ name: h.name, race: h.race, floor: run.floor + 1, cores: h.cores.slice() }); });
+  G.party = G.party.filter(h => !h.dead);
+  run.gold += Math.round(B.gold * (run.mult == null ? 1 : run.mult));
+  (B.killed || []).forEach(k => noteKill(G, k));
+}
+
+function startRun(G, floor) { G.trips++; return { floor, gold: 0, mult: G.conquered && G.conquered[floor] ? REPEAT_MULT : 1 }; }
+function conquer(G, floor) { G.conquered = G.conquered || [false, false, false]; G.conquered[floor] = true; G.best = Math.max(G.best, floor + 1); }
+const API = { RACES, SKILLS, CORES, ENEMIES, FLOORS, SHOP, BATTLES_PER_FLOOR, MAX_POTIONS, MAX_CORES, HIRE_COST, ROUND_CAP,
+  rngFrom, makeHero, makeEnemy, newBattle, nextActor, legalActions, heroAct, enemyAct, checkEnd, pos, stat, heroSkills,
+  canAbsorb, absorb, packBattle, unpackBattle, newGame, startRun, conquer, rookies, syncUid, encounter, innCost, rest, buyPotion, buyGear, hire, usePotion, settle, noteSeen, noteLevel, alive };
+if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Engine = API;
+})(this);
+
+</script>
+<script>
+{
+const E = Engine;
+// ---------- 픽셀 그림 (32x32, 2프레임 대기 동작) ----------
+const SPRITES = {"giant": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAC80lEQVR42u1XT0gUURj/jYhU1GAwjLYlwSIYJRiLQmwdOoRE6NEO1cmTlxBCCEJB8CZLsOelhI5uXXRBWPagsKjI6u7KGC7Iai2O4/DAZZKyEKaDzTQ7783M2zJPfbCw73vfe7/f93ffCjgjkUXJZOmFswL/kJmn9EvLK2g8DS90g3A5srS8UrMu5Ff5CciiZD64cZG5l9mEyUvCLY31gMdePqP2KuUykFwMJLG0vIJCfrX+GnCCp+ay6OoI2XvFkmqv48lFZDYPPdNhpW+krwWx1L6tb+CJgAU+/n4dbeGwDe5cDw9Efe9wE9MNIugGEbhSUCmX0dURQu7NvZOQA9S6WFIDI2l57yTDRSCeXMTwQBSpuWyN3gk6v76Df1aEAJDKfvTd3yGHdXvvScDd75nNw0DwLUKf5WlNgQUef5ekDBVlA9szMaanz1+z7ROT43BWPouQwAJXlA1Pxp2dtyggP0lMjvsS4K4BZT2P+OAeErmT73aBDu4hkXvkeYY7BbIombNjvZj5HmUevCtWPC/5pBI0RweZ5171fMNCvhicAlmUzMLUUE3v90+kMfI4YoP4yfWQVEMomf2MwtSQPScAoH8iTZFoYA2dSrlc0+NB4JaN9dnWqvZdxZKKhXwRbeEwZsd6qQ5jjuJiScXotPLX74D+ibT9W2FFlGsOuD2zPPoTsfIfS6W9u8DKvzNflux/PcYFkX4HqPoJqZDc7Lnn135UBJx5H51WoBtEkEXJVPUqSJUePum3dwAAT14ozP2RviuB4FQXuEeoLEpm38Mez8OafoBW+TJTfz/0hYtAI8/c1vQDSrer6dhTDXRH2in908h5LnDuB4kXuG4QIbe2VROFq60y5tVL3Hc14BTEHaFdTT+994CmH1AXWt5bqcutweyOtNcFHEhAFiXz9s1rOD46Qkuz+JsQIVx25vEPAJLJXYSsS91gAECqBoAmOlIM21b5XCAJzwhohPwC46gBX9um+l5EQX/DWC1bj+1/cctPRDLaIYSxfiAAAAAASUVORK5CYII=", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAC7UlEQVR42u1XT0gUYRT/jSxSUYPBMNpWBCIYJRiLQmwdOoREuEc7VCdPXkIIIQgFwZsswZ6XEjq6ddEFYdmDwqIiq/uHMVyQ1Vocx+EDl0nKQpgONtPsft/MfCuWlx4s7Pfe+97v99733jczwBmL8K+AZFEyz4yALErmx/Q8pV9aXkHgNLLQDcKVyNLySs06n1vlJyCLkvnw5kWmLb0Bk5dEvQQaAY++ek7ZKuUykFj0JbG0vIJ8brXxHnCCJ+cy6O4M2rZCSbXXscQi0hsHrsdhHd9IfyuiyT1b38RTAQt8/EMR19vbbXDnengg7BmjnphuEEE3iMB1BJVyGd2dQWTf3j8uOUCtCyXVt5JW9k4yXARiiUUMD4SRnMvU6J2g88Vt/LUmBIBk5pOnfZscNJy9K4H6eU9vHPiCbxJ6L89oCizw2PsE5ago69iaiTIzffGG7R+fHIez81mEBBa4oqy7Mu7quk0BeUl8ctyTAHcPKMUcYoO7iGeP/9sNOriLePax6x7uI5BFyZwd68PMjzBz4z2x4hrks0rQEh5k7nvd+x0LuYL/EciiZOanhmpmPzKRwsiTkA3iJTeCUg2hROYL8lND9j0BAJGJFEWiiXXpVMrlmhn3A7d8rN+WVrVjFUoqFnIFAMDsWB81YcweKJRUjE4rdmArYKMSmUjZDRhNppijGXCW31kuS/a+HeGCSD+GVf2YVFBucbV5dT9VAWfZR6cV6AYRZFEyVb0KUqVnP/XuLgDg6UuFaR/pv+ILTjVh/Q0mi5LZ/6jXdbOm76NNvszUPwh+5SIQ4Lk2NX2f0u1oOnZVAz2hDkr/LHSeC5z7fcANXDeIkF3brKnC1TYZ8+ol7lgnIuBXoR1NP73HsabvUwGt7K2jy67B7Al1NATsS0AWJfPOrWs4OjxEa4v4hxAhXH7m0U8AksndhKyg9WAAQKoGgGa6UgzfNvmcLwnXCmiE/Abj6AFP3+aTfRu6fQWxRrYR3/9SL78A+17Q0rawRJcAAAAASUVORK5CYII="], "beast": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACaklEQVR42u1XP2gTURj/XYiOUcj5SNuhhbaQwCFkawu3ZLNgcCgUOhfcMnQOThmkoOBWEM0kLsHNFuwYSnUK1KOXmmQ4Wk37LoFrdFA6PIdw513u33tXHYR+y8H3vfd+39/fewfcyP8iJCOzJLa/Bn6yrbIgoCgbj6R4F07NL6JZLXiiJRmZdetltNrDxMFJPNF362X0ex1Hp9Z0AECQno4GkogD6SRed+tlAPCAJ82CxBt9qz1EMZ8NXOe2iWaBqwda7SG23p1jan4x0pYkC7El6Pc6KOazaL9acjLhFrftnzVhs1pwol1/3sD309YfB/d2HFulQYWbUIgHmHXMPr2tspU5wlbmCGPWMRt9fnMtHpBE2K978AK6pqOgjDOia+NxfPh4x7NPJAtSFPhmaUE4IoNeYl8zuZ2QosANepm4bLxOpMKa7jrghmn5aJvLAZt4AODJIzkx+O7TBwDA5UQqinz2NROz5I4Q+JeLK4cTeIgpHQZeaVCnqQzTEsqCWtPBe0umPek3jtB/ue5Z8Ov2LeRm7nl03+jYoWlyN0B/5b24jCMszN5nYQ2ZnqyRWtMxZj7qHDqwfng2fXi9BADY2NJ8Nruq/V4HlQbF6rOYMTzZVpn7jqejgUQyMrO/ayXFt+krHQAAZojs0x9q574zosZRcnN9kCNrJcUBBIAz08LpxU8AwLKS8xxm24SZ0C5DkCPLSg5nriZ0A5CMzKLswkzo7gc7AzYv2HV1Pzji7MLvgbCNcXMtMvfcRBT0GI2TYj7LTcGRRGQ35u77j+B5MU1G3qwWoNZ0xlMKSfRvZ/JQ3nU3Eia/ARgnm7ECbsQ7AAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACYklEQVR42u1XP2gTURz+rqSOh5DrkdrBQltI4BCytYVbAi6CwaFQcFbcMnQOnTIVFNwKUjOJS3BTQccg6hSoRy81l+Hon7QvCVyjg9LhORzvvOv9e++qW35L4H3vvd/3+/O+3wWY2tQ4TZUVmgX7Z84Pd3Qa5SgJ47EZ3o3zSyto10uBaFVZoVazik53nDk4iSd6q1nFoN/z1vSGCQCIWieTkSRCIJeFtdWsAkDAedYsSLzRd7pjlIv5yH1+TDQLXD3Q6Y6x9eYM80sriViWLKSWYNDvoVzMo7u36mXCb37svzVhu17yot181sKPo85fgu93PazWIsJNKKQD1DmgX1/X6fqiStcXVUqdAzr59upaOiCJqJ/16TlMw0RJczNiGu5zvP9kN3BOJAtSkvNHlWXhiGxygY/GkJuElOTcJheZy8ZLYiau6a7j3B46IdnmIsCEBwC2HyiZne89dkvHQyIXJzy1FgEA3NXmYA8dbgLfzy+hN0xYzSrevf3CL0SqrFDL3sfgxWZgw+8bsygszAXWTolL6JZ6M2L9Mjg37H0s375D4/ohdzVFesOEKzzEu3Tk/Awc+vByFQDwcMsIYayqg34PtRbBvacpr+BwR6f+EUsmI0mVFcp+Nypa6NAJGQEAFlQltP7ZOAvdkfQaJL/URhHZqGieQwA4Hjo4Ov8FAFjTCoHLGCYsRKwMUUTWtAKOfU3od6DKCk3ChYXI3w8sA+xZsrr6530aLjyO4w6yURs379PwTB8kUd+CaVYu5rkVMFGIWGPyCEnUR0q7XoLeMClPKSTRPxtXL+XdN7U4+wPvAYt2Mu6baAAAAABJRU5ErkJggg=="], "human": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACcUlEQVR42u1WT2jTcBT+UovYHTLRJBONSjZRGIp66CZ4GigiCt48rkivsovrycPAiWyuJ5nobdp5yslhUQ897TRaUaS1aF2X0aZ1abNOo/MiGA8jafOn+VPryT4IeXnvhfe97/feS4Ce9KQn/7sQfoIZklLt7DVFJjoFEPST/PToeYu9WhWBMtROQQT9JM9m39n66cNHOwbhmYFqVUQxGUddFECzHACgLgoAgCu3+X/bKAxJqdtvePXFvah6cO8+i77+fFZt1x9u/RPwCqIuCjg1fByfU48tejZfcC1g8u59WxCeANQUmRgZnzPQrunZfAHRmaWOJyHghX4NuQYimy/oV3RmyZHiv2pChqTUByeP4NX1Z7ptah1AXzPm8p1bAIA1QQAWIr4nIeiW/GF4GhAEYz8UM6CHwpZ3Ttx46htEoF3yl5dG8VZuYHEspyfV7q9vpjHIcdZGLWaQTsR8HYdrD9Ash8WxHBrL8xjkONBDYUx9jO9QbkreWJ4HzXIGEGYw5uegl/HTxmxNEFAvZnQ23OIZklInrw7oPk2PJ5tbk3A6Av79BzzZ+IF0IoaR8TkcY/tcKV0VfyKdiFnsPJ9APClZPl5tGVitfNF1bfx2XXzkfqgLET2+VbTqzQ1KuE3BRK6EmiITDEmpkWtnDTEVaROHBvYbnlMrJdulxJCU7XQEnbbfRM76hatImwCAsrSFT8J3XDjX9JWlLcdt6nsK2r2kJa8pMpFaKRlY6PoqNldvV2U7e9cAMCSlnhlmISu/EQr149v2L4Nfs4dC/TjA7PG1iDz/kGzIMuSvSotltydf135KzVW19oeTrydu8gf4tlGKHDajuwAAAABJRU5ErkJggg==", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACSElEQVR42u1WQWjTUBj+UovYHTKpaSZalSooDEU9bBM8DRQRBW/eXJGeRNnF7eRhoDKm04soenK4ecrJoTjBnjzNVvSQUrDaZbRpte3bppGdZL6dXtYsaZMXK17ywSPv/f//+L/353t/AgQIECDAf4bAEyyLEnWy1w0i+CUQ5kl+dOCkzV6t6kAZ1C+JME9yVf3k6I/t2eebhOcKVKs6iq/uoaFriMUTAICGrgEAzt1Q/q1QZFGiqx8U+nI8RXdtj9rmiy/u0Fb6cNNPyCuJhq7hSO9BfEk/sc3VfMH1ACO37zqS8ESgbhChf2jSUnY2V/MFpCZmfd+EkJfyM+aMhJovmCM1Mdu2xH8lQlmU6IPDezF38blpG1sE0LURc/bmdQDAgqYBU0numxB2S/6o7xagaVY9FLOIHeiz7Tl0+Rk3iVCr5K/PDOAjWcbMYM5Myp5vrmWwP5GwC7WYRWZ6lOt1eBLhzGAOy+8emutLc1fxPq2gUcxaBothJJr147sR9Q9NIjM9CgBYe3sFUQBrC08RdYiNxrvMeLaHQVHu8xH4WvlmIQEAW04/di/XVNKMb8bI+R6+ryET4XCuhLpBBFmUaPLCcUtMpbaE3T07LOv0fMmxJ8ii5CjOcLvmM5yzf2AqtSUAQLm2gs/aL5w6seEr11baNjNuEbbaxJLXDSKk50uWKnS8E24+vdMpW9k7RkAWJXqsNw5i/EEk0o2fq78tfmaPRLqxU97G1Qc8/w98JwTkh9Fk2erJ17F/ws2natZHO18AN6wD1Xwy2m2vuI0AAAAASUVORK5CYII="], "elf": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACIklEQVR42u2WT2jTcBTHPx057FT/0EV3GQolkAlbGYqDDlLwIANBEDzMw3rrZcIQvMooeNIePCiMsIvCZKdBVfA4C/YgSls6qVDKHKFQ0xbJeiqCxMvMlto0mWl3yveU/N4v7/ve9/feLw8CBAgQYEQQwxFTDEdMt33CqMhrLyQAoiuYzU475LQ3dBKn/dZ7nR8n/4voShWnIASv5Lr2/J91XSszs6AOzNANIa/kulamVKjYbLG5aQBmFlRbhvYjcM7eVQExHDGrORX4RalQYX52mTOXYwAcfC/R5QulQoVqTkVSUjYl1t8fkHmn46bO2CBjs9MOSUoKXSszP7uMspEBIP/mNcpGhvHfV4nNTSMpKfwcg6caMIrbpmnsmUZx23r++Opx31YTwxHzyb0rw21DSUlRzal83T2sg90Kd+4/852c4CX7xc0lAFbrO3DuyLa4ucR+TYO1/H93guCFfL+mAdD61rDZJ+RJAOR0HNbyltzVnIr69JG/AMRwxJTTcTt5F86K5wEwmj+5FJ2y7HI6TjaRBDg6Jr8KZBNJbn94acu2VWzQqRvceHDTFlx7aw+JvPXtw1sXhlMD2USS1fqORXbt7nUA673fteyl+l0DOLwDbDXgROwHY8NwMiFPIqfjJ8rcNYDeDnBDb4ecqgJ+VBAGteDnt59GPjk5FmGr2OA0EPIyAV0UxwH40eza9vRbP96KQ/tDOg2YXgfPAIPwBx6nB/nIdCvTAAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACAElEQVR42u2WP2gTcRTHPyc3dDoRLqdZRCEcXIU2FIdCCpe14ORWh3bL0oKLq5SAk2ZwUJCjk1BxKlQFRwmYQVqSkEoKR6jlEOqlGdJORZCfg2mai7k/8doOct/ljvd+9/u+933v/e4HCRIkSPC/QlNUoSmqCFsnXxR566UOQGYZ0T7uSH5rpXE2HWUf3nyQ/BSZZRu/IOSo5K7z4i+76zSYmrMCMwyDFJXcdRrUq02PLzszCcDUnOXJ0FsC/+xDFdAUVdhlC/hJvdpkdnqRq7ezABx9q3PCNvVqE7tsoZsFjxKvPh5R+uASps6VIGf7uCPpZgHXaTA7vYi5VgKg8u4N5lqJiV93yc5MopsF4pQhUg90axtCdPdEt7bRf//8+snIUdMUVTx9cOd8x1A3C9hli687vT7YaXJ/5Xns5OQo2c+vLwDw8PsnuHbmm19fYL/lwGrlnydBjkK+33IAONw98PhTRhoAo5iD1UpfbrtsYT17HC8ATVGFUcyx9f4LKSP9h/zEu+ZW5mY/OKOYYzO/BHBWprgKbOaXIN+Tvkc4iEFlOm/30Kn0fY/uXY8XQG8EPSU4fQZ9E3Rsj30OREXKSGMUc2MRhwYw3IBhGG7QS1Ugjgpy2ARcNHyb8LB2wGVAinIBuaFNAPCj7T0IRtkHJ+HcflB+97uo974EQfgNnAX10j7fjtAAAAAASUVORK5CYII="], "rat": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABDklEQVR42mNgGAWjYBSMglEwCkbBKBgFFAIxPpH/Ynwi/wfM8hcLVvx/sWAF2Y5gosTyS5OmwPklja0M5DiCkRQLkfmzlq9CkV+9ejWDvr4BQ099NQMDAwPDq09vGKniAJjF6BbeunUbzr548QJD+62LDOeqWxhu3brNECfIz6CXl0OUI1gIWQ6zGNlCdKCvb8BwLjQUrmbR+49ERwELIcvxWYwvREhOA9jimFjLkcHFixcYdq9bTXwagFl8qKYOLnhDW4dky2G+JsVyBgYGBsYbXZP+MzAwMNi1NKFkKVKCEWYxKakfIwRgGsX4RP6rKCkxMDAwMNy5dw+uEF0MnU+qxSQXr+hiA1oEDysAAIdphe/8j+tvAAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABBElEQVR42mNgGAWjYBSMglEwCkbBKBgFQx2I8Yn8F+MT+T9glr9YsOL/iwUryHYEEyWWX5o0Bc4vaWxlIMcRjKRYiMyftXwVivzq1asZ9PUNGHrqqxkYGBgYXn16w0gVB8AsRrfw1q3bcPbFixcY2m9dZDhX3cJw69ZthjhBfga9vByiHMFCrMXIFqIDfX0DhnOhoXA1i95/JD0KcAUxPouxgYsXLzDsXrea+CiAWXyopg4ueENbhyyLGRgYSLKcgYGBgfFG16T/DAwMDHYtTSgpGmYgsWD3utUkJT6MEIBpFOMT+a+ipMTAwMDAcOfePbhCdDF0PqkWk1y6oYsNaAk4rAAA4hN7Odsu0iAAAAAASUVORK5CYII="], "slime": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABGElEQVR42mNgGAWjYBSMglEwCkbBAANGUjWI8Yn8R+a/+vSGkS4OgFncdCQPLnb9zg2G5Qm7KHIII7GWNx3JY7h+5wbDvTvPGJRUpOBymioacIeQ4whGYi3fumMfQ2dGBwMDAwPDoQe7GK7fuYGhlhxHMFLLcmRHkBIljMQEO3pwIwNKo4SJGMvv3XnGsLhkH4a6e3eeMRydcYNBU0UDJWEyMDAwRC5ww8gxRDkAm8/JBcQ4gpFYy2FBe+/OMxRxbw8ngo7FFx0sxPoGZvn1A4/QHIBfH7qDcYYAsUGPHN/IcU4I4AoFFlLjlZy0gS8UGGG+j1zgRjC4KAFKKlJYQwEeAufO3GCgJTh35hPhNEDrqpfSmnN4AgAsMrA9kTSLvwAAAABJRU5ErkJggg==", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABE0lEQVR42u2VMQ6CMBSG/xpnJuPASDrARbiDm6OTkydgwhs4mjh4AhPDQIzRzbjSoSHGgcE4eQGdJBWMfYA6aL+EgfLI//f9rylgMBgMBoPh32FVf+hanav6frqc2VcM3IWDzTBfS6TAvB81MsKo4sFmiEQKpDKDw+38m8fd3EgdE4wqvljGGA9CAMD6ECGRolRbxwR7l7hqokokjNL2YrtVmkbSooinMsNsFJfqUplhOxHwuPswmADQm/qlE0My8GznRdH7o4NiglHFPe5isYyRrI4P66Ow/3ImdMPJqDtXjajo6nUm2lXPLVWwGNvLCLpW59qb+qRc6+Jw+2kX8g7sdwKfZL+7QDsDn775ml5cv8kNWDStQkrvXUAAAAAASUVORK5CYII="], "slimelet": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA4UlEQVR42mNgGAWjYBSMglEwCkbBKBgFIx0wkqNJjE/kP4z96tMbRro5AGbxrEstDAwMDAzXnlxnmOC1lCKHMJJiecG2aAYtGU2Ga0+uw8Vh/AleS8lyBBMplicY56KI37h2H+6Ygm3RKFFDNQeI8Yn8n3WpheHGtfsMOto2KJZv6TjFoCWjCRcjxxGMxFgO8yUsuG9cu8/AwMDAEOTmhRIdMEBKdDCR4lqY5cc2XGE4tuEKVjUwx1EcArB4x2aghpYiXss0tBSJDgUWfJLHj10kSZxYeZLSALkFDKUF1MgBAFwga/mkYhz1AAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAx0lEQVR42mNgGAWjYBSMglEwCkbBKBgFo2CAASM5msT4RP7D2K8+vWGkmwNgFs+61MLAwMDAcO3JdYYJXkspcggjKZYXbItm0JLRZLj25DpcHMaf4LWULEcwEWMxzPIE41wMeZhjCrZFw9VSLQTE+ET+Iwc3zLc3rt1nYGBgYNDQUkRRT05oMBGjCOZLmOXHNlxhOLbhCoOWjCaGOpjjKA4BWLBjMxDmc1yWaWgpEh0KLPgkjx+7SJI4sfIkpQFy8zel5cPIAQBV1WNowWdAsAAAAABJRU5ErkJggg=="], "goblin": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABvklEQVR42u1VMU/CQBT+ajo4GOLQVAfiANIYQgw/gDgwEgcXnB06ODrwA1x06k8gxs1EBk1gwQkJEyGRARhAQBNC4NIYaIxhqwO5SoVrr4bNfkmTu/de+717731XwIcPHz58+PjvENwC5IBkEkMX6HpVzKKfrnkhupGrmoJsBiYAXD8kl2J63YHlp7FeEtrgyVLVFBvh4tNp6aDJ0TUlzxzvMKvmqQWqpiAUDqKYryMSlSxfp6UjEpUs3/PNBxZPTJPQCmOwKuFaAWLoQjbTRq87wO3FPkLhoEVO9yzyeqMMrTCGUyU2vAzMXXcLxXzdKvXV0wS97sD1PackRB7ieRVgqhrQvP/pcxM6Ti4Plk6/NhXYenkaA6rAWerQ7qwC6YSMXAXmX5IQecnfh8QxjibBVFFp6l0FVAHTx4nrSfojA/HzPceY7dJ0SRFcLchVCNIJGf2RwYypvc5Qy7RttnqjjHjsCADAkqPIM3wA8PL26Sqa3zJcywwQQxfkgGQqSmi+JwS1xnweUsmYZcPgi/kNp8tI5J1WQgiGuuFq80LOfRXvyps224jMAACr7Kva4CRPgfceYP1+WTPggxff1fQHZ1JEalAAAAAASUVORK5CYII=", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABrklEQVR42u1VvU7CUBT+Sjo4GGRoqgMTSGMIMT4AcWAkDiw4O/QBHPoALjr1EYhxM5FBE1hwUsJESGQABrHo0Bi4aQw0xrDVgdxKgba3hsTBfkmTe885937nnr8CIUKECBEiRIg/BudnIEYFi5gGR9erbOb1dM0K3o9cViWUFFgAcHGbW7IZaLqtp7ZBHIqweCmrkoNw/uv3DFDn6JqSK0fbrlELlAJZlZBIxlGrtJFKC7au3zOQSgu27vHyA/Mvpk6o1RHcIuEbAWIaXEl5xkDTcXW6i0QybpPTvRt5u1OHWh3BKxKRIAVzrW2iVmnboT6/H2Og6b7nvJzgWYhnUYAlq0D35ifPXRgonO0tvX5tXTDfespxBmgCJ/l9p0ETKGZFlBuw1j4HaAFO7sZMl20VYp762MNkqSCZUlBuEBSzIl6HpqtN62UKNIhD1u7UcZA5BAC4dQPPknsAeHr79K3ZxS5YSw0Q0+DEqGBJUmK2JwStzuyl+VzGlkH/cr3DaxbwrMVCCMG7YfrKgpAzT8IdccMhG5IpAGCVfFUavFqUqXcX8+n2d/ztLPjf+AbYJPZlju1FvwAAAABJRU5ErkJggg=="], "bear": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABzklEQVR42u1WPUvDUBQ9KcExlFBCKdrQDo66SIdOTk6lW9fSH6FL/QsdHB3EWaiDiIsOIh1LwbZ0KkKbVEIIUkKG4hCogySkyXsvL0VBMAeyPO7Hu+eee/OAFClSpPirUKTcWpFy69/2z9CcT+tlNCoytrlEEn+B5qyZtn/W7S8TXYDkbzkfAslW5A2YBMHkM8sBNwOk6meWg5IicSen2dNYyMQFuzkrQ81nI+fex2tPg8iir6RIuHx0I4x02i0AwELXcf80YNrHgSjCRkWmMtJpt7DQdYymBg73CwCA0fiNmnRmORjMXaoIiS3o9pcRGj14yS9ux9grFjGaGswWDuZuchGGWxFG/eTou/KpAXyumLZqPgvNtKkiFFgTQKrI6/U2U0K6hJAkebNWjZzrxhLau8EtuvAlRN7Zbtaq0A3yRlR3C4C7ilU/aRwzipRbDye9WGdacgDQLP6xG056G/8HfwrOr++oyi8pkk+zZtmRT5V3uKq/engmTwFr9sOKjtv9STXANQVxP5QgU6zekxaSyCPAuGXi4fggGykg6E/aA2KwBS9jnRqctkqDDGqmTWSrUZGpbwqfgdd5skcHCbQYrNgbGti2+p+M8f/wBarUQ3QvXCHmAAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABx0lEQVR42u1VPUvDUBQ9KaFjKKGEItjSDk6iDtLBQZycpLh0leJv0KXObh0cHcRZqIOIiw4iHUvBtnQqQptUQglSSobiEKiDpMTk3ZeXopM5kOVxP8899waIESNGjBgENCU915T0/K/9E5TzSamAclHFMkVE8ZcoZ308XbzVm5NIBbD8LftDYtnKogGjwJt8YNkQZoDV/cCykdcU4eSUPcVCIizYzWkBuUwq8O5+ovYUZB59eU3B5aMTYKRWrQAARoaB+6cW1z4MTBGWiyrJSK1awcgw0Omb2FxbAQB0um9k0oFlozV0SBEyR1BvTgI0unCTX9x2sZrNotM3uSNsDZ3oIvSPwo/S/vZ3530T+JxxbXOZFPTxlBShxNsASkhelbvvIpvCKkISTX50sEMGNswJ4MyExOcvQtaU9Lzda+D8+JDraJj0NdStKXJqUuhGtHsNbK3vzt0iFiI8u74jhZfXFOjv5iKZ/8upydDuB5aNq4dntgh5q+cXVNjpjToCIRGG3XOWOFn+rHsgi8wtbJdd7G2kAg14/VlrKHtH8NI1yODUJfMyqI+nTLbKRZX8pS8YeB1G++ezQMXgxf6hgWW7/80Y/w9fhpw7/ZUESmQAAAAASUVORK5CYII="], "skeleton": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABVklEQVR42u1WMWrDMBR9MZk9GQ0ePboZcgIdpPQYxlOm4knkADmAIckdOmnq6MHNXFyS0FIolK5FnWQUWaJyLbdD/eBjJGS99//75huYMGHChP+OmetBEkbCtP/y/jobXSUJIyE+Pzpxag7CJswVcxfy57dH7LclAIBSCgDgnAMAqppjuaDCVAldnOnM3EXl+djgNmcAgIenG+y3Zbu+u6dW4VnBLvbWq7wjNOhbsvOxcbIsKxjWq7wNAMgKht6WkTASp+bQep7GiUjjpF3vyo2xD/Q9EkaCXV/9rGekiDROOk+XCweR6yJkNWyZeycnYSTUUMnVGI1czVr6blp79Vwl1zOXhLtyc1EJVYRXcn2tWmA7463h1EtMVdD9l+8NFmD7jr+rgtq03qehbS4sF/R3J6LeeD4m4qC+GCogwB8jcM2+qnn7D6CjqjlGt8HW3X27foKOLy7hlSo1/+u2AAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABUklEQVR42u1VMW6DMBR9oMyekAdGRpohJ/BBqh4DMWWqmFAOkAMgJblDJ08dGShzRRWiVpUqVV0rdzJyjZFMgWbxk76QLYv3/n8PDDg4ODg4XBme7UFKAmHaf/t89xZXSUkgxPdXr9qmFkPCbLGyIX/9eMbpUAAAGGMAAM45AKCsODZrJkyT0MWZzqxsVF7ODe7THADw9HKH06Ho1g+PbFB4kuW/9nbbtCfUHzuyy7mxsizJcuy2aVcAkGQ5RltGSSDapu48j8NIxGHUrY/F3pgDfY+SQOS3N3/LjBQRh1HvafPCSeS6CDmNoc5nJ6ckEGqp5GotRq52LX03rWf1XCWXHUoitdRJqGdnJdf/hsdi3yNXrWqbenrghj4jKUrNgUnoGHJvrCj9t7xZs/+9kHTf57iQJuViqgAfV4Zv231Z8e4K1lFWHIvbMJTusal30PEDzjp1vaWlgnsAAAAASUVORK5CYII="], "spider": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABmElEQVR42u1VsWoCQRB9KxYHgSuOcztBROzNJ6RIYWF135FS/ARJk178BEmjsfQLgjaCcIgIplKxsLpuU8RZdr3dcy1ShOyDhd1j9s2b2Zk5wMPDw8PDw+OvgIex+A3bkithEEROxPfYagKKLuzPR5ZlJ1wT8zAW1+cgiJBlJ+zPR+aSobKmGhC2i/vzkXFA2gFAtzPEZrfGaNEXAODqXPXFTOrJYRHBy/MrNru1/D5ZDZydq3bMZADAKISHseh2hgCgOQeAerVB2ciJoJSr3EYBNmMCpfwWRou+di4KqmQrqCw7gQovCCLpfHtIJbFtn7R68h6lXA0k1wWUenWpQui9t4cUHzxFvdqw7kkMOVWDoKUGymxtqIpQC65ebWA2nwIAapWmjPzpsZ17nslqoAWidpTWhrLNDEV4jdl8irfa8nJaAg8/uzHa2nN8fr1rwdhatHyrDXkYCzWyWqWJcdTOCTMVp+S4zA3TrGEuE4yHsUhaPafZTtHbeHJz4J7xmbR6WrWbYHNuEyEzUHTpnr+cK4+L3f/ANy8KPB6wqeP9AAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABU0lEQVR42u1VMWrDMBR9Kh48aTCKtoIpJXsu0SFDppyjY8gRQpfuIUcIXZJjFLIUAiYEQzrZJoMnb+pSCcuWLHnoVL3JEv+/9/S/vgwEBAQEBAQEBHiCUyb+IvbBlzCOEy/iMbGagaGEoq5I09zRJeaUie46jhM0zR1FXRGfCkWaa0DYEou6IhxQcQCwWuxwvV2wP20EAPiKt7WIyb0UHCJ4fXnD9XZR+8fz1lu8HUdMAQCMRjhlYrXYAYAmDgBPj8+yGj0TsuRtbqMBW7CELLkL+9NGWw8dynlRZHK35C4cz1v1PdRWZwVM4nmZ9QTTydRpwmQgct2BLvIyw3v61ds/JHNlMi8zfH5/aC2wTVnkmgJOmWifPp1McUjmPQOm9iiO37E1mSA+DwinTCxna6/ey9PbeHpjOOb1Ws7Wxv63YRO3mVAVGEoa85Px5fGJ+x/4AZ/7AcZc7rTBAAAAAElFTkSuQmCC"], "bat": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABj0lEQVR42u1VMUvDQBT+Wjp3KuUIRS8ZMol0KKUIllIkiBQ3HcRZHATFH+BPcRIX/4B0KM6lQ4dORdK0hHJIB3FSlzi945Je2mIRBe+DwMu93Pu+9+XlAhgYGBgYGBgY/BUU84XoN+pnKVnZ8paK0OVXEb6ofpYCi3EsEqEWUa9VhBN0z+YomIoANncBAL1BO3p5m2WSBSzGUYEHi3G5JxT+St3b3MUoGCLVAQDY3OCwuTuntJgvRId7Z+j2O3i4fwUAGVfLzVTniLxR97TkMQdUqE6o6yXm4PKaYyqCWEwuJEUQ+XgSpDqUS0uQCNXuNNtLzEG13IT6Oht1DwAwngSy+96gjeSrjQlIKrW5i4/3T0kOAKHw8fh0CwC4ubqLCaP86fH5wq5VZHTDQhgFQ1iMo9vvyE51rpAjJeYgFD52a/uxGmndxwToJrY3aEMVpRsklZD2AMBR62Ip+ZwAVQRtUu9psELhy27F7Fmuq0TJOmsdm8lPspgvRAc7J9G2U4so991Tcq2z/af/H/8DX2Oc7Fxe6DSfAAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABeklEQVR42u2UsUrDUBSGv4pzp1JCKHrboZNIhyJFsBSRICJuLj6Ak1DpA/goTuLiC0iH4lw6dOhUJE1LkCAdxEld4uK93qRJWyzi4P0hcHNP7vn/85/cAwYGBgYGBgYGBl/IZ3PhX+Rfk8HqlrNQRFJ8GeHz8q/JhW0J5onQk+jPMsIlkr5dl4unwKMoygD0Bu3w+XWaiSewLUEVB9sS6owfuEtVXxRlRt6QVAcANjcERVGeUZrP5sKTg3O6/Q53ty8Aar1T2U91TpI36k4iecQBHboT+n7BKtFsCbr9DgDNViXiQlyEJB9PvFSHMnGbdDfGE4/3tw9lN4AfuNw/XANwdXmj9vW2NOqOyjOeeKr63qBNvLWZpF5JjLwhtvVdccEqzZBJUTLuBy57tcNIjjTyiICkH6Y3aKOLSuqjTijPAJweXywknxGgi5CH9HfZVz9wVbXB9FHt60TxPCtNrfiNyGdz4dHuWbhdqoUy9tMhtdJo/e3x/T/wCXGn23Md64iQAAAAAElFTkSuQmCC"], "golem": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABkElEQVR42u1WPU7DMBT+XLlrp6ojQoKq7cQdmDqQnV6AnCAoR6gULtCqB0BCQq3CwtYdmJ0okQgTUtWpysIUJldp9BzbpRv51u/9+b3v2QYaNGjQ4L+D6Qx6nW5hE3Cz27KTFdDrdIuH+QIAkCQpAKDfvyRtJT8LplZFMF3yJEkRRwL86hsAMD672yeTkLzkbIpo6ZJLXPxck8nLvORczzceXUtnEEcCi7GAd/6s5eV44kgYa4CrCHmawXCEZdsBALyEIWm7bN8f+BwtwmrbymOII4E8z8kgt5PJgd06XBlvB6MUX+2ChG4DVHZ1wmQq0anmTWEwHBm1myqC1SWPI7EPLsWm0kB5BHUFVYto1Z12Ha6UbT/Gh+ogNw1e3gadBmy2gUuHanWUkk0Dz4IpXM83ug84JaQsy4zEqBNflafickl8faZWcwaAG8dRdsU0Jt/stuz16bGgLg7bp7jsS8WkLiR+zBt+yn8Br3uOXc9X3v8q8bqej1kwLf5cAAB8vL/Bltf5WP+I6tqr4xuY4Bfc2RMdXY/2FgAAAABJRU5ErkJggg==", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABh0lEQVR42u1WvWrCUBT+rlxXJ3EshVbUqe/QyaHZ6ws0T5CSRxDSF1B8gEKhKOnSzb3tnIQItVNBnCRLp3Q6EsP9tUKX+63f+bvnfCcngIODg4PDP4PpDDqtdmkTcLPbspMV0Gm1y4fpDACQ5ysAQLd7KbQlfhKNrYpguuR5vkKWJuBX3wCA4dndPhmBeOJsimjokhMufq6Fyas8cX4QGo+uoTPI0gSzYYLg/FnL03iyNDHWAJcR9Jpef4B50wMAvMSx0HbevD/wOVqE9bZVx5ClCYqiEAa5HY0O7Jbxwng7mEjx9S4QdBsgs1MJk8lEJ5u3CL3+wKjdoiKYKnmWJvvgJDaZBqojUBVUL6Kheu0yXkjbrvKx6SCnGdXJeqDqNug0MInG8IPQaB25aI7r9VqZiALrZl/nRXE5EV+fK+s233ieVLimMflmt2WvT4+laG9tL2HVVxRT9D3gx5zQU55lrrqGfhBKP78y8fpBiEk0Lv9cAAB8vL/Bltf5WP+QqNqr4x1M8AtogxAZaptiPgAAAABJRU5ErkJggg=="], "priest": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACA0lEQVR42u2WP0zbUBDGf0aIiXpyXKRGovHEQAYGhnZpxBCWzgwImJEqpjJWnToyNWqVrVWStVuRAgNCIltHG4ky+I9kV64DUkW7u0vdOvG/56Qb+ab3Tmffve/uu/dghhlmmOG+QxJ1VGUlTLMHdzeS6LdpvvOiwRuvXifsvmNDtxPmJaHKSrh/agLQbmoJX0k0uO/YmT5X3U7q6eLBI7Sb2ojvvGjwoWWm+lRqGiu7e4VMZEGoBEPL5EP7DY7nsvyoCoDjuQB8urhGPz8jqz/aTS1eggRTc6KZOp7Ls7VNAI77/b9rESy+fZIaXCiBeO3t4BLHc1mtr2IHlxi6MbUMcxMI7m6kq26HemODd71THM/F0A0M3eC43+frjwX08zNuBwMmqX+pJozqDQsj7FRqGpWaNnETSmXkN66ESk1LyHEcrZMeTuslR5+/iw+ivOCL6hIAvwKfpeXHIz7RsPIdmxc7TQAM3eDBtDKMn3ZomfwMfJ5ubSeGUzQvbgcDDmJsHD5/KJ6AKith66T3p95J1BsbCXXk3RFZd0hpBtJkmcVUmaacS8v8YHNnKm1nje3/woBov0QslGZAlZVwZXdvZL4PLTNxqiKbKAupDFTXD6mug/vliKFlsrb1Hvi3BwptU0GVlXD747dQlZVwfF20j6+LXlPCT7DxH+TtJwp2r/EbTcNB4GNpjkYAAAAASUVORK5CYII=", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAB8ElEQVR42u2WsU/bUBDGf64QU+vJcZEaKcQTAwwMDJ2KOoSlcwcEzJWqTjBWnToyNWqVrVWSla1IgQEhka2jjQQMjp9kV8EJUpV/wJ3c2rEdPydDh/qb3judfffu7vvegxIlSpQo8Y+hyDrqqhak2f3JWJH9Ns13STb49vsPCftQONBpB7OS0FUteHNuA9BqGAlfRTb4UDiZPjeddurposFDtBpGzHdJNvhoYKf6VOoGa/sHuZXIglQLRgObr62PCM+l9qwKgPBcAE6u7jAvL8iaj1bDiLYgUalHspkKz+XF5g4Ap73en7UMHn96nhpcKoFo7x3/GuG5rG+s4/jXWKa1MA1nJuBPxspNp83G9ks+d88RnotlWlimxWmvx+2vZczLCx76febpf6EhDPsNy7HqVOoGlbox9xAqReg3zYRK3UjQcRrNsy6iecjx93t5IZIJDrBSW435hGI1FA5v9xoAWKbFkyIV0FUtaJ51Obm6S4jPSm01c0CjiT70+zHb0aunxSogw4gshDMRqmPWHZLJAn8yVt7t7C1ErSzVnFsJiyLKjMI6oKtasLZ/EJPX0cBOnCrPJluF1ApUt46oboH745jRwGbz9Rfg7x7ItS0EXdWC3W8/A13Vgul13j66znvMSL+Apn8waz9XsP8avwELIDV5XCoxnwAAAABJRU5ErkJggg=="], "rogue": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABsklEQVR42u1Wv2vCQBT+IkcRCqlKPBXapTg4FClOxd3JpVPH/hXSSTI5Sf+2DNpCW6QIFoxJSH9IhC69DvZsEr3kEixd8m1597zv49773hPIkCFDhgz/DCVJMlU1titufThKWgEkCXmjdbEVd2wTmIGlFaEkIXdsU5jjzKapXkJJQu669s6cUqmcWoR0CVzXxspbCgWIxMUhJ5Pk2CZW3hLvZ41AnH+/zJ43r/AnAgDg+OQUR3cPgRj/Pm+1U7+AImu7XQ7geHoc48vzUtlSiSJvd7qwFnMQchDpAI5CsQQAmIwMaRG5KPL7sSFNDgBvry5opYZ6syUcWrECqKqxerMFazH/HTQJnMIhKyIXJu8NhtD7OmiltvG2Vq5KkfM+sK059L6O3mAYK4KEyW/7NwCAdqcbsGHSLr++ugQA/NwpHNXE37k8May6wCwUivGkE297SUWRb01CfyLvAQAgtBlcPj7w8qzj08DvZCxJhOt1ZLDwNPTX2S/AX6LJyEg0C4S7gF9AVY2Fe0DmbC/LiKoaq9I88GmCHq5jZqjOxHeGwzwAje1lEor+BYUvjzvPEIdvtJH9hfnX1vAAAAAASUVORK5CYII=", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABqElEQVR42u1Wv0/CQBh9R4qSkCCQ0jDo4mBINMYwGXYmFidH/wri5MhE/CsYmfhLOoAmaoghqUlLr2mCpCQungOe9gdHrw1O9m397uu91+++912BDBkyZMjw30GSJGsllW2K2+8OSStASULeaF5G4g61AAMsrQiShNyhljDHMWapKkGSkLsu3ZhTrdZSi5A+AtelWHlLoQCRuDjkZJIcamHlLbE4awTi/PnNeP2pwp8IAIDDo2McPDwFYvz5otlKXQEia7tNDuB4eZ7g0/NS2ZJsI2+1O7DnJhRlb6sDOMqVKgBgOtalRRDRV7faHTxOdOTz+4lKetI4hT03MR3rUtXIhcm7vT4Gw1HA32qtLuUSx5gBAKhtYjAcodvrC6dnxIac/P7uFrwCfhckbbKb6ysAwPeewkmp+BuHJ4ZVl5mNciWedOpF74ht5JFB5E+05+ZvknYenP0+8ONZx2eB92R6QBHebmOdhYeR69KA3bgA/xHJNl/sKOYbaCWVhXtAZm0nd4FWUlldKwAfFrTiOmaFzlnxraFYAKCynQwi0U9IePO49Qxx+AIpXvNDZ1m3bwAAAABJRU5ErkJggg=="], "warden": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACM0lEQVR42u2WsWsTYRjGfydZvcHGq7SDIWSKi2JTLAgBcRGazaUhOBUEiQ5FRUpH6RBCB6mDkxS6CNKlHbIWNC0pYnBoKhwlCYm9pMEhf4CfQ3rXy9137V0iuNwDgcv73t3zfO/7fO93ECJEiBAh/jOUoA9oalTI4t1+T7noGa+8EpT8Rynrijd0nUy+IhWhqVHx8m2B4spraV4JSt7QdXYP6kO5dCoG4BJhkle/f+P2nbueInwLMMovROF5UkxNxYd+ZlzWHk2NikL2lvBq3ZVRzbO4VWVxqzq2CSNBbm7oOulUjCcLCfizAsCzz/M0dP3fCJCVyd6zTL6C6QM7dg/qFDe64wnQ1Kh4vPxuKNlu1tnbXBMApvtlqx1U5aG5G0QQoyl28nZz4O728SHT8aR104ecEajMmXzFun766g1Xax8p7nSkO8DlgfbxIe+zv1ndP/8P1wKVdXt9lp3GAwB+HtWY8esBkxxg+d4XNn7lzgTg6rlsDgz74bwKM/OTngKGtuF0PMnq/n2AAflZS+zld5ID3EwkpKPZjxek29BO7nR/OhVzEZoCzdUHMWHE7njZtZ3EWr2kCmPNgW6/p+xtrom53JLLkM1yCYBPXyeACStndE4BuDF53RHrjn4ca2pUzOWWLOM1yyW6/Z6iqVGRW3hkkbZODI5qLQBkcWcLLjqOI07jmIPHOQWNzimtE8P1Aq+4328Fxc8puL0+6zlsvHJ+jaiM+hVkElx2foS4DH8BfjJDtRsfqzQAAAAASUVORK5CYII=", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACGklEQVR42u2WsWsTcRTHPyddvcGeV2mHhpApLopNoVNAXIRmc2kITgVBokNREenoFEIHqYOTFLoI0qUdsnYwhRQxOCQVjpCEnL2kwSF/gD+HetfL3e/au8TN+8LB8d7vd9/3e7/ve+8gRowYMWL871CibtBVTcjsg9FQuWxPkF+JSv69kvfZO4ZBrliTBqGrmnjxtkR585XUr0Ql7xgGh8ftMV82kwDwBWGT17995c7de4FBhA7Aqj4XpWdpMT+fHHtsu+x6dFUTpfxtEXR11yYVz/penfW9+tQinImyuGMYZDMJHq+l4PcmAE8/r9IxjH8TgCxN7jvLFWvYOnDj8LhNeWcwXQC6qolHb96NOc1um6PdLQFgq1922vOsPLCrQUQRmuImN7vn6jZbDRaSaWfRh4IVKc25Ys15f/LyNdebHykf9KUV4NOA2WrwPv+LnZ8JzG4bs9UAbvhSLitDG/vbyxx07gPw46TJ0rQidJ/eSw6wmEo5ay70cJGFpdW58AEsJNPO6WXiy2YSLKZS0gBtcm8zCiVCN6H73U3inF6ShanKcDAaKke7W2KlsOHTQ7daAeDTl1lg1vFZ/TMAbs3d9NgGk09DXdXESmHjr/CgW60wGA0VXdVEYe2hQ9o7tThp9gCQ2b1qv2waznibjl333iZk9c/onVq+DwTZw45qJcwQ2t9eDqz1IF/YZqRM+hNiE1zVvmNchT/apTQ55Cvm3gAAAABJRU5ErkJggg=="], "abyss": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAB00lEQVR42u1WMWvCQBR+Ca4NBEJoK3QQFSnSpT9ApFMp7oV2K0i3/gG7liKdpGMdhSJ0EqlLsVOHoqDFIWgmbawEIaKOhetQDJfz7pKopUs+CIT3Xt73+e57iQABAgQIQECVFPRvvVVJQa/5CWIVqpKCeE14ebfedsHiIgtVSUFao4a0Ro3aRJUUNDU1at6tt68J4CLwS2vU0OPDre8JCLRCczoWWE1SkSzzCA2rB7pVB97zZE7wY6BUJAuG1YPRrEut2d6KAwBwRZAQViE35wNq3cHOkX3vVYToZ40W5MNiYik3LCbg4+sFwnKMOaG1BBhWz77fvdCW8rTYRgXoVh0O904cYyZxvH8JzX4V5t+GZwGC1/PHpxCWY9wpheWY60Z4EoCbj/QCbwvIyfFEhHjklVIH7q4LS+Q3p8/UZ57e7h1iR7MuVEodyJwlme8WkUXeev+EdrtF/ZWF6pUrOY5KqcP8EIk08nJOh0FvArn8ObMpLoJHnjlLAgBAOadTRQi8z6Y5HQssH+BmZJGPZl3HRtCOYSUT+gXPiOJfkwMAROW0dw9smtxNhOhGTtv5VWM0ESGSPCqnodmv2rFfE8UdzdaJuZqQVLjYhE3Ggr/+OH4Ajl9tU7/JvhYAAAAASUVORK5CYII=", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABzElEQVR42u1Wz0vCcBT/bHh1MBjDEjqIioR06Q8Q6RThPfAYSLf+AbtGRCfpmMcghE4heQk7dQiFiA7DedI0GcJEPQbfDrEx59sPf0Qd9oHBeO/5Ph8/e++7AQECBAjw3yALEvuz3rIgsaeLEXMqlAWJuTVxy3v1NguMy14oCxJTGjWmNGpkE1mQ2FhTyLxX74UcsIqwXkqjxm6vzxd2gKMKtfGQc2qSiRUcH2FPV9HW63D7vT3HLTJAmVgBPV3FYNIiayLhJAC4irCDW4Zcm3bJup2NPfPerwh+kTUyyPvl1FyuX07h7fMRUTHh6NBKAnq6at5vHilzeSq2VgFtvY7drYMZm+3Y3z5Gs1PF9KvnWwDn9/lbXYiKCVeXomLCcyM8BRj7agwfNQ/UBlDOAXAUEnIif335QFcd4fK0RJKfHT7MxO6er+aEDiYt3N+8AwBy+TR5vvAUeaXYRlcdIZdPk/8+Ek6iVD1xJTeQy6cBAJVim3wZcW72a+MhZz0D7DBmwYl8MGnNDCTlAOf3AFoFbsPI/zY5AMTFrOO3AP/b5F4ieC9y6lhdNkaJCNnJ42IWzU7VjP0MUXKm2SoxzyG0KzQ2YZ2x4Mvbim9ZyV/NGPqWoQAAAABJRU5ErkJggg=="]};
+function spr(key) { return SPRITES[key][0]; }
+function anim(key) { const f = SPRITES[key]; return `<img class="a0" alt="" src="${f[0]}"><img class="a1" alt="" src="${f[1]}">`; }
+try { if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => document.body.classList.toggle('tick'), 600); } catch (e) {}
+const TIPS = { rat: '떼로 나와요. 체력이 낮아 체인 라이트닝에 약해요.', slime: '죽으면 꼬마 슬라임으로 갈라져요.', slimelet: '분열체. 다시 갈라지진 않아요.', goblin: '체력이 가장 낮은 영웅을 골라 쏴요. 먼저 잡으세요.',
+  bear: '앞발을 치켜들면 다음 행동에 앞줄 강타. 거인이 두꺼운 피부로 도발하면 혼자 받아내요. 기절 면역.', skeleton: '한 번 쓰러져도 체력 절반으로 다시 일어나요.', spider: '중독을 걸어요. 빨리 잡는 게 좋아요.', bat: '회피율 30%. 광역기로 잡으세요.',
+  golem: '주먹을 들면 다음 행동에 파티 전체 지면 강타(기절 가능). 도발 중인 아군은 피해 절반.', priest: '다친 동료를 회복해요. 최우선 처치 대상.', rogue: '뒷줄(3~4번) 중 가장 약한 영웅을 노려요.', warden: '옆 동료를 50% 확률로 대신 맞아줘요.',
+  abyss: '저주를 읊으면 다음 행동에 파티 전체 7 피해. 평소엔 가장 약한 영웅을 흡혈 공격.' };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- 상태 / 저장 ----------
+const KEY = 'migung-save-v1';
+let S = { G: null, mode: 'town', run: null, B: null, drops: [], panel: 'inn', sel: null, msg: '', modal: null };
+function save() { try { const o = { G: S.G, mode: S.mode, run: S.run, drops: S.drops, lastGold: S.lastGold, deadNow: S.deadNow, activeId: S.active ? S.active.id : null, B: S.B ? E.packBattle(S.B) : null }; if (S.mode === 'battle') o.G = Object.assign({}, S.G, { party: [] }); localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} }
+function load() {
+  try { const o = JSON.parse(localStorage.getItem(KEY)); if (!o || !o.G) return false;
+    S.G = o.G; S.mode = o.mode; S.run = o.run; S.drops = o.drops || []; S.lastGold = o.lastGold || 0; S.deadNow = o.deadNow || [];
+    if (o.B && S.mode === 'battle') { S.B = E.unpackBattle(o.B); S.G.party = S.B.heroes; S.active = S.B.heroes.find(h => h.id === o.activeId) || null; }
+    E.syncUid(S.G); return true; } catch (e) { return false; }
+}
+function newGame() { S.G = E.newGame(); S.mode = 'town'; S.run = null; S.B = null; S.drops = []; S.panel = 'inn'; save(); render(); }
+
+// ---------- 공통 그리기 ----------
+const $app = document.getElementById('app');
+function topbar() {
+  const G = S.G; const conq = (G.conquered || []).filter(Boolean).length;
+  const run = S.run ? `<span class="chip">원정 골드 <b>${S.run.gold}</b></span>` : '';
+  return `<div class="top"><h1>언더크롤 <small style="font-size:13px;color:var(--dim);letter-spacing:.08em">UNDERCRAWL</small></h1><span class="chip">골드 <b>${G.gold}</b></span><span class="chip">물약 <b>${G.potions}/${E.MAX_POTIONS}</b></span>${run}<span class="chip">정복 <b>${conq}/3층</b></span></div>`;
+}
+function hpBar(u, show) { const pct = Math.max(0, u.hp / u.maxhp * 100);
+  return `<div class="bar"><i style="width:${pct}%"></i></div>` + (u.st && u.st.shield ? `<div class="bar sh"><i style="width:${Math.min(100, u.st.shield / 24 * 100)}%"></i></div>` : '') +
+    `<div class="hp">${show ? u.hp + '/' + u.maxhp : '체력 ???'}</div>`; }
+function tags(u) { const t = []; if (!u.st) return '';
+  if (u.st.charge) t.push('⚠ 강공 준비');
+  if (u.st.stun) t.push('기절'); if (u.st.taunt) t.push('도발'); if (u.st.guard) t.push('방어'); if (u.st.buff) t.push('지시'); if (u.st.shield) t.push('보호막 ' + u.st.shield);
+  u.st.dots.forEach(d => t.push(d.type + ' ' + d.turns)); return t.join(' · '); }
+function coreChips(h) { let s = h.cores.map(c => `<span class="core" title="${esc(E.CORES[c].desc)}">${esc(E.CORES[c].name)}</span>`).join('');
+  for (let i = h.cores.length; i < E.MAX_CORES; i++) s += '<span class="core empty">빈 칸</span>'; return `<div class="cores">${s}</div>`; }
+
+// ---------- 도시 ----------
+function townView() {
+  const G = S.G; const P = S.panel;
+  const party = G.party.map((h, i) => `<div class="card hero"><img alt="" src="${spr(h.race)}"><div><div class="dh" style="font-size:20px">${i + 1}번 · ${esc(h.name)}</div>
+    <div class="note">${E.RACES[h.race].name} · ${E.RACES[h.race].pos} · 체력 ${h.hp}/${h.maxhp} · ${E.SHOP.weapons[h.weapon].name} · ${E.SHOP.armors[h.armor].name}</div>${coreChips(h)}
+    <details><summary>스킬 보기</summary>${E.heroSkills(h).map(k => `<div class="note"><b style="color:var(--ink)">${esc(E.SKILLS[k].name)}</b> (${E.SKILLS[k].use.join('·')}번 자리) ${esc(E.SKILLS[k].desc)}</div>`).join('')}</details></div>
+    <div style="display:grid;gap:4px"><button class="btn mini" data-up="${i}" ${i ? '' : 'disabled'} aria-label="앞으로">▲</button><button class="btn mini" data-dn="${i}" ${i < G.party.length - 1 ? '' : 'disabled'} aria-label="뒤로">▼</button></div></div>`).join('');
+  const tabs = [['inn', '여관'], ['shop', '상점'], ['guild', '용병 길드'], ['rec', '기록 보관소']].map(([k, n]) => `<button class="btn ${P === k ? 'sel' : ''}" data-panel="${k}" style="text-align:center">${n}</button>`).join('');
+  let body = '';
+  if (P === 'inn') { const c = E.innCost(G); body = `<p class="note">잃은 체력 2당 1골드. 던전 안에서는 회복할 곳이 없어요.</p><button class="btn main" data-act="rest" ${c && G.gold >= c ? '' : 'disabled'}>${c ? '파티 전원 회복 (' + c + '골드)' : '모두 건강해요'}</button>`; }
+  if (P === 'shop') {
+    body = `<div class="row" style="margin-bottom:10px"><button class="btn" data-act="potion" ${G.potions < E.MAX_POTIONS && G.gold >= E.SHOP.potion.cost ? '' : 'disabled'}>회복 물약 (${E.SHOP.potion.cost}골드)<small>체력 ${E.SHOP.potion.heal} 회복 · 전투 사이에만 · 최대 ${E.MAX_POTIONS}개</small></button></div>` +
+      G.party.map(h => { const w = E.SHOP.weapons[h.weapon + 1], a = E.SHOP.armors[h.armor + 1];
+        return `<div class="card" style="margin-bottom:6px"><b>${esc(h.name)}</b><div class="grid2" style="margin-top:6px">${w ? `<button class="btn" data-buy="${h.id}:w" ${G.gold >= w.cost ? '' : 'disabled'}>${w.name} (${w.cost})<small>공격력 +${w.atk}</small></button>` : '<span class="note">최고 무기</span>'}
+        ${a ? `<button class="btn" data-buy="${h.id}:a" ${G.gold >= a.cost ? '' : 'disabled'}>${a.name} (${a.cost})<small>방어력 +${a.def}</small></button>` : '<span class="note">최고 갑옷</span>'}</div></div>`; }).join('') +
+      `<p class="note">장착한 장비는 그 캐릭터가 죽으면 같이 사라져요.</p>`;
+  }
+  if (P === 'guild') {
+    const full = G.party.length >= 4; const rook = !G.party.length && G.gold < E.HIRE_COST * 4;
+    body = (rook ? `<button class="btn main" data-act="rookies" style="margin-bottom:10px">견습 4명 무료로 받기</button>` : '') +
+      `<p class="note">${full ? '파티가 가득 찼어요 (최대 4명).' : '빈자리에 용병을 고용해요. ' + E.HIRE_COST + '골드.'}</p><div class="grid2">` +
+      Object.keys(E.RACES).map(r => `<button class="btn" data-hire="${r}" ${!full && G.gold >= E.HIRE_COST ? '' : 'disabled'}><img alt="" src="${spr(r)}" style="width:32px;image-rendering:pixelated;float:right">${E.RACES[r].name}<small>${E.RACES[r].pos} · 체력 ${E.RACES[r].hp}</small></button>`).join('') + '</div>';
+  }
+  if (P === 'rec') {
+    const keys = Object.keys(E.ENEMIES);
+    body = `<h3 class="dh" style="font-size:20px;margin-bottom:6px">공략 노트</h3><p class="note">처치 1회: 체력 공개 · 처치 3회: 핵과 공략 공개</p>` + keys.map(k => { const n = (G.notes || {})[k]; const lv = E.noteLevel(G, k); const en = E.ENEMIES[k];
+      if (!n) return `<div class="note" style="padding:4px 0">??? — 아직 만나지 않음</div>`;
+      return `<div class="hero" style="grid-template-columns:32px minmax(0,1fr);padding:4px 0"><img alt="" src="${spr(k)}" style="width:32px"><div><b>${esc(en.name)}</b> <span class="note">처치 ${n.kills}</span>
+        <div class="note">${lv >= 1 ? '기본 체력 ' + en.hp + (en.boss ? ' · 보스' : '') : '체력 ???'}${lv >= 2 ? ' · 핵: ' + (en.core ? E.CORES[en.core].name : '없음') + '<br>' + TIPS[k] : ''}</div></div></div>`; }).join('') +
+      `<h3 class="dh sec" style="font-size:20px">사망자 명부</h3>` + (G.dead.length ? G.dead.slice().reverse().map(d => `<div class="note">${esc(d.name)} (${E.RACES[d.race].name}) — ${d.floor}층에서 사망${d.cores.length ? ', 잃은 핵: ' + d.cores.map(c => E.CORES[c].name).join(', ') : ''}</div>`).join('') : '<div class="note">아직 없어요. 오래 가길.</div>');
+  }
+  const maxF = Math.min(3, (G.best || 0) + 1);
+  const go = E.FLOORS.map((F, f) => `<button class="btn ${f === maxF - 1 ? 'main' : ''}" data-go="${f}" ${f < maxF && G.party.length ? '' : 'disabled'}>${F.name}${G.conquered && G.conquered[f] ? '<small>정복함 · 골드 절반</small>' : ''}</button>`).join('');
+  return topbar() + (S.msg ? `<div class="card" style="margin-bottom:10px;border-color:var(--torch)">${S.msg}</div>` : '') +
+    `<div style="display:grid;gap:8px">${party || '<div class="card">파티가 없어요. 용병 길드로 가세요.</div>'}</div>
+    <div class="sec"><h2>출정</h2><div class="grid2 r1">${go}</div><p class="note">1번이 맨 앞자리예요. 층 보스를 잡아야만 돌아올 수 있어요.</p></div>
+    <div class="sec"><h2>도시</h2><div class="grid4" style="margin-bottom:10px">${tabs}</div><div class="card">${body}</div></div>
+    <div class="sec row"><span class="sp"></span><button class="btn mini" data-act="reset">처음부터 다시</button></div>`;
+}
+
+// ---------- 전투 ----------
+function unitCard(u, i, role) {
+  const isE = u.side === 'e'; const lv = isE ? E.noteLevel(S.G, u.key) : 2; const img = isE ? u.key : u.race;
+  const click = role === 'tgt' || role === 'ally' || (role || '').indexOf('ally') >= 0;
+  return `<div class="u ${role || ''} ${u.st && u.st.charge ? 'warn' : ''}" data-u="${u.id}" ${click ? 'role="button" tabindex="0" aria-label="' + esc(u.name) + ' 선택"' : ''}><span class="pn">${i + 1}</span>${anim(img)}<div class="nm">${esc(u.name)}</div>${hpBar(u, lv >= 1)}<div class="tags">${esc(tags(u))}</div></div>`;
+}
+function battleView() {
+  const B = S.B, run = S.run, F = E.FLOORS[run.floor]; const a = S.active; let targets = [], allies = [];
+  const legal = a ? E.legalActions(B, a) : [];
+  if (a && S.sel) legal.filter(x => x.skill === S.sel).forEach(x => { if (x.target) (x.target.side === 'e' ? targets : allies).push(x.target.id); });
+  const empty = n => '<div></div>'.repeat(Math.max(0, n));
+  const en = B.enemies.map((u, i) => unitCard(u, i, targets.indexOf(u.id) >= 0 ? 'tgt' : '')).join('') + empty(4 - B.enemies.length);
+  const he = B.heroes.map((u, i) => unitCard(u, i, [u === a ? 'act' : '', allies.indexOf(u.id) >= 0 ? 'ally' : ''].join(' ').trim())).join('') + empty(4 - B.heroes.length);
+  const stage = run.idx >= E.BATTLES_PER_FLOOR ? '보스전' : '전투 ' + (run.idx + 1) + '/' + E.BATTLES_PER_FLOOR;
+  const last = B.log[B.log.length - 1] || '전투 시작';
+  // 조작판
+  const ok = k => legal.some(x => x.skill === k);
+  const skills = a ? E.heroSkills(a) : ['', '', ''];
+  const isCore = k => a && a.skills.indexOf(k) < 0;
+  const tiles = a ? skills.map(k => `<button class="tile ${isCore(k) ? 'core' : ''} ${S.sel === k ? 'sel' : ''}" data-skill="${k}" ${ok(k) ? '' : 'disabled'}><b>${esc(E.SKILLS[k].name)}</b><i>${ok(k) ? E.SKILLS[k].use.join('·') + '번 자리' : E.SKILLS[k].use.join('·') + '번에서만'}</i></button>`).join('') +
+    `<button class="tile ${S.sel === 'move' ? 'sel' : ''}" data-skill="move"><b>자리 이동</b><i>뒤와 교대</i></button>`
+    : skills.map(() => '<button class="tile" disabled><b>…</b><i>대기</i></button>').join('');
+  const warnE = B.enemies.find(e => e.st.charge);
+  let hint = a ? (warnE ? '⚠ ' + esc(warnE.name) + '이(가) 강공을 준비 중! 두꺼운 피부(도발)나 배리어로 대비하세요.' : '스킬을 고르세요. 길게 고민해도 돼요.') : '적이 움직이는 중…';
+  if (a && S.sel === 'potion') hint = '물약을 먹일 아군(초록 표시)을 누르세요. 이번 턴을 써요.';
+  else if (a && S.sel) { const K = E.SKILLS[S.sel]; hint = '<b>' + esc(K.name) + '</b> — ' + esc(K.desc) + (targets.length || allies.length ? ' · 대상을 누르세요' : ''); }
+  const pots = B.potions || 0; const canPot = a && ok('potion');
+  return `<div class="bhead"><h2 class="dh">${F.name}</h2><span class="chip">원정 골드 <b>${run.gold}</b></span></div>
+    <div class="scene f${run.floor}"><span class="tag2 tl">${stage}</span><span class="tag2 tr">${B.round}라운드${B.round >= 25 ? ' · 격노' : ''}</span>
+      <div class="rowu">${en}</div><div class="mid"></div><div class="rowu">${he}</div><div class="ticker" aria-live="polite">${esc(last)}</div></div>
+    <div class="hud">
+      <div class="who">${a ? `<img alt="" src="${spr(a.race)}"><div><div class="dh">${esc(a.name)}의 차례</div><div class="note">${E.pos(B, a)}번 자리 · 체력 ${a.hp}/${a.maxhp}</div></div>` : '<div><div class="dh">적의 차례</div><div class="note">잠시 기다려요</div></div>'}
+        <div class="inv"><span>소지품</span><button class="pot ${S.sel === 'potion' ? 'sel' : ''}" data-skill="potion" ${canPot ? '' : 'disabled'} aria-label="회복 물약 사용">물약 ×${pots}</button></div></div>
+      <div class="hint">${hint}</div>
+      <div class="tiles">${tiles}</div>
+      <details class="logd"><summary>전투 기록</summary><div class="log">${B.log.slice(-10).map(l => `<div>${esc(l)}</div>`).join('')}</div></details>
+    </div>`;
+}
+let ticking = false;
+function advance() {
+  const B = S.B; if (!B || S.mode !== 'battle' || ticking) return;
+  if (B.over) return finishBattle();
+  const u = E.nextActor(B);
+  if (!u) return finishBattle();
+  if (u.side === 'h') { S.active = u; S.sel = null; save(); render(); return; }
+  S.active = null; ticking = true; E.enemyAct(B, u); E.checkEnd(B); render();
+  setTimeout(() => { ticking = false; save(); advance(); }, 420);
+}
+function heroDo(act) { const B = S.B, a = S.active; if (!a) return; if (E.heroAct(B, a, act) === false) return; S.active = null; S.sel = null; E.checkEnd(B); save(); render(); setTimeout(advance, 250); }
+function startBattle() {
+  const run = S.run; const keys = E.encounter(run.floor, run.idx, Math.random);
+  S.B = E.newBattle(S.G.party.slice(), keys, Math.floor(Math.random() * 4e9), run.floor, S.G.potions); S.G.party = S.B.heroes;
+  keys.forEach(k => E.noteSeen(S.G, k)); S.mode = 'battle'; S.active = null; S.sel = null; save(); render(); setTimeout(advance, 300);
+}
+function finishBattle() {
+  const B = S.B, G = S.G, run = S.run; const deadNow = G.party.filter(h => h.dead).map(h => h.name);
+  E.settle(G, B, run); G.party = B.heroes.slice();
+  if (B.result !== 'win') { S.mode = 'wipe'; S.lostGold = run.gold; S.deadNow = deadNow; S.run = null; S.B = null; save(); return render(); }
+  S.drops = B.drops.slice(); S.lastGold = B.gold; S.deadNow = deadNow;
+  if (run.idx >= E.BATTLES_PER_FLOOR) E.conquer(G, run.floor);
+  S.mode = 'reward'; S.B = null; save(); render();
+}
+
+// ---------- 보상 / 핵 ----------
+function rewardView() {
+  const G = S.G, run = S.run; const boss = run.idx >= E.BATTLES_PER_FLOOR;
+  const drops = S.drops.map((c, di) => `<div class="card" style="margin-bottom:8px"><b>${esc(E.CORES[c].name)} 핵</b> <span class="note">${esc(E.CORES[c].desc)}</span>
+    <div class="grid2" style="margin-top:6px">${G.party.map(h => `<button class="btn" data-abs="${di}:${h.id}" ${E.canAbsorb(h, c) ? '' : 'disabled'}>${esc(h.name)}에게<small>${h.cores.length >= E.MAX_CORES ? '슬롯 가득: 하나 버려야 해요' : '빈 칸 ' + (E.MAX_CORES - h.cores.length)}</small></button>`).join('')}
+    <button class="btn" data-drop="${di}">버리기</button></div></div>`).join('');
+  const party = G.party.map(h => `<div class="card hero" style="grid-template-columns:64px minmax(0,1fr) auto"><img alt="" src="${spr(h.race)}" style="width:64px"><div><b>${esc(h.name)}</b> ${hpBar(h, true)}${coreChips(h)}</div>
+    <button class="btn mini" data-pot="${h.id}" ${G.potions && h.hp < h.maxhp ? '' : 'disabled'}>물약</button></div>`).join('');
+  const next = boss ? '<button class="btn main" data-act="portal">귀환 포탈로</button>' : `<button class="btn main" data-act="next" ${S.drops.length ? 'disabled' : ''}>다음 전투로</button>`;
+  return topbar() + `<div class="banner"><h2>${boss ? '보스 처치!' : '승리'}</h2><div class="note">골드 +${Math.round(S.lastGold * (run.mult == null ? 1 : run.mult))}${S.deadNow.length ? ' · <b style="color:var(--blood)">사망: ' + esc(S.deadNow.join(', ')) + '</b>' : ''}</div></div>
+    ${drops}<div style="display:grid;gap:6px">${party}</div><div class="sec row">${S.drops.length && !boss ? '<span class="note">핵을 먼저 처리하세요.</span>' : ''}<span class="sp"></span>${next}</div>`;
+}
+function replaceModal(di, hid) {
+  const h = S.G.party.find(x => x.id === hid); const c = S.drops[di];
+  S.modal = `<div class="modal"><div class="card"><h3 class="dh" style="font-size:22px">${esc(h.name)}: 버릴 핵 고르기</h3><p class="note">새 핵: ${esc(E.CORES[c].name)}. 버린 핵은 사라져요.</p><div style="display:grid;gap:6px">` +
+    h.cores.map((k, i) => `<button class="btn" data-rep="${di}:${hid}:${i}">${esc(E.CORES[k].name)} 버리기<small>${esc(E.CORES[k].desc)}</small></button>`).join('') + `<button class="btn" data-act="closemodal">취소</button></div></div></div>`;
+  render();
+}
+function portalView() {
+  const f = S.run.floor; const last = f >= 2;
+  return topbar() + `<div class="banner"><h2>${last ? '미궁 탈출!' : '귀환 포탈'}</h2><p class="note">${last ? '심연의 사제장을 쓰러뜨리고 지상으로 나왔어요.' : '돌아가면 이번 원정 골드 ' + S.run.gold + '을(를) 챙겨요. 내려가면 더 벌 수 있지만 죽으면 전부 잃어요.'}</p></div>
+    <div class="grid2 r1">${last ? '<button class="btn main" data-act="home">도시로 (원정 기록 남기기)</button>' : `<button class="btn" data-act="home">도시로 귀환<small>골드 확정, 휴식 가능</small></button><button class="btn main" data-act="deeper">${E.FLOORS[f + 1].name}로<small>체력 회복 없이 계속</small></button>`}</div>`;
+}
+function wipeView() { return topbar() + `<div class="banner"><h2 style="color:var(--blood)">${S.G.party.length ? '퇴각' : '전멸'}</h2><p class="note">원정 골드 ${S.lostGold}을(를) 잃었어요. 사망: ${esc((S.deadNow || []).join(', ') || '-')}</p><p class="note">창고 골드는 남아 있어요. 길드에서 새 용병을 구하세요.</p></div><button class="btn main" data-act="town" style="width:100%">도시로</button>`; }
+
+// ---------- 렌더 / 입력 ----------
+function render() {
+  let h = '';
+  if (S.mode === 'town') h = townView(); else if (S.mode === 'battle') h = battleView(); else if (S.mode === 'reward') h = rewardView(); else if (S.mode === 'portal') h = portalView(); else if (S.mode === 'wipe') h = wipeView();
+  $app.innerHTML = h + (S.modal || '');
+}
+$app.addEventListener('click', ev => {
+  const t = ev.target.closest('[data-act],[data-panel],[data-up],[data-dn],[data-go],[data-buy],[data-hire],[data-skill],[data-u],[data-abs],[data-drop],[data-rep],[data-pot]'); if (!t) return;
+  const G = S.G, d = t.dataset; S.msg = '';
+  if (d.panel) { S.panel = d.panel; return render(); }
+  if (d.up) { const i = +d.up; [G.party[i - 1], G.party[i]] = [G.party[i], G.party[i - 1]]; save(); return render(); }
+  if (d.dn) { const i = +d.dn; [G.party[i + 1], G.party[i]] = [G.party[i], G.party[i + 1]]; save(); return render(); }
+  if (d.buy) { const [id, k] = d.buy.split(':'); const h = G.party.find(x => x.id === id); E.buyGear(G, h, k, (k === 'w' ? h.weapon : h.armor) + 1); save(); return render(); }
+  if (d.hire) { E.hire(G, d.hire); save(); return render(); }
+  if (d.go != null && S.mode === 'town') { S.run = E.startRun(G, +d.go); S.run.idx = 0; return startBattle(); }
+  if (d.skill && S.active) {
+    if (d.skill === 'move') return heroDo({ skill: 'move' });
+    if (d.skill === 'potion') { S.sel = S.sel === 'potion' ? null : 'potion'; return render(); }
+    if (S.sel === d.skill) { S.sel = null; return render(); }
+    const acts = E.legalActions(S.B, S.active).filter(x => x.skill === d.skill);
+    if (acts.length === 1 && (!acts[0].target || ['self', 'aoe', 'multi'].indexOf(E.SKILLS[d.skill].kind) >= 0)) return heroDo(acts[0]);
+    S.sel = d.skill; return render();
+  }
+  if (d.u && S.active && S.sel) { const act = E.legalActions(S.B, S.active).find(x => x.skill === S.sel && x.target && x.target.id === d.u); if (act) return heroDo(act); return; }
+  if (d.abs) { const [di, hid] = d.abs.split(':'); const h = G.party.find(x => x.id === hid); if (h.cores.length >= E.MAX_CORES) return replaceModal(+di, hid);
+    if (E.absorb(h, S.drops[+di])) S.drops.splice(+di, 1); save(); return render(); }
+  if (d.rep) { const [di, hid, i] = d.rep.split(':'); const h = G.party.find(x => x.id === hid); if (E.absorb(h, S.drops[+di], +i)) S.drops.splice(+di, 1); S.modal = null; save(); return render(); }
+  if (d.drop != null) { S.drops.splice(+d.drop, 1); save(); return render(); }
+  if (d.pot) { E.usePotion(G, G.party.find(x => x.id === d.pot)); save(); return render(); }
+  const a = d.act;
+  if (a === 'rest') { E.rest(G); } else if (a === 'potion') { E.buyPotion(G); } else if (a === 'rookies') { E.rookies(G); }
+  else if (a === 'next') { S.run.idx++; return startBattle(); }
+  else if (a === 'portal') { S.drops = []; S.mode = 'portal'; }
+  else if (a === 'deeper') { S.run.floor++; S.run.idx = 0; S.run.mult = G.conquered && G.conquered[S.run.floor] ? 0.5 : 1; return startBattle(); }
+  else if (a === 'home') { const f = S.run.floor; G.gold += S.run.gold; S.msg = f >= 2 && !G.cleared ? '축하해요! 원정 ' + G.trips + '번 만에 미궁을 탈출했어요. 계속 키워도 돼요.' : '원정 골드 ' + S.run.gold + '을(를) 챙겨 돌아왔어요.'; if (f >= 2) G.cleared = true; S.run = null; S.mode = 'town'; }
+  else if (a === 'town') { S.mode = 'town'; }
+  else if (a === 'closemodal') { S.modal = null; }
+  else if (a === 'reset') { S.modal = `<div class="modal"><div class="card"><h3 class="dh" style="font-size:22px">처음부터 다시 할까요?</h3><p class="note">저장된 진행이 모두 지워져요.</p><div class="grid2"><button class="btn" data-act="closemodal">취소</button><button class="btn main" data-act="reallyreset">다시 시작</button></div></div></div>`; }
+  else if (a === 'reallyreset') { S.modal = null; return newGame(); }
+  save(); render();
+});
+$app.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('[data-u]')) { ev.preventDefault(); ev.target.click(); } });
+
+if (!load()) newGame(); else { render(); if (S.mode === 'battle') { if (S.B && S.B.over) finishBattle(); else if (!S.active) setTimeout(advance, 300); } }
+}
+</script>
+</body>
+</html>
