@@ -110,6 +110,13 @@ input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;bor
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
 .tag{font-size:11px;padding:2px 7px;border-radius:99px;background:rgba(255,179,71,.15);color:var(--fire2);border:1px solid rgba(255,179,71,.35);white-space:nowrap}
 #hall li .v,#rRank li .v{font-weight:700;white-space:nowrap}
+.rtabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}.rtabs button{flex:none;font-size:13px;padding:8px 12px;min-height:40px}.rtabs button.on{background:var(--fire);color:#2a1204}
+.rtabs.sub{position:sticky;top:58px;z-index:4;background:var(--bg);padding-top:4px}
+.zone{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:8px}
+.zone .ze{font-size:34px;width:44px;text-align:center;flex:none}
+.zone .t{flex:1}.zone .t small{display:block;color:var(--sub)}
+.zone.lock{opacity:.45}
+.btn.tog.on{background:rgba(127,245,255,.15);border-color:var(--g6);color:var(--g6)}
 .hof{background:var(--panel);border:1px solid var(--fire);border-radius:14px;padding:10px 12px;margin-top:14px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.stage svg,.spark{animation:none!important}}
@@ -136,6 +143,10 @@ input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;bor
         <button class="btn" id="bFrenzy">🔥 열광 발동</button>
         <button class="btn" id="bSell">판매</button>
       </div>
+      <div class="row" id="matRow">
+        <button class="btn ghost tog" id="tStone">🔷 강화석</button>
+        <button class="btn ghost tog" id="tShield">🛡️ 보호석</button>
+      </div>
       <button class="btn ghost" id="bShow" style="width:100%;margin-top:8px" hidden>🏛️ 명검 전시관에 올리기</button>
       <div class="inv" id="inv"></div>
       <div class="row"><button class="btn ghost" id="bTax">💰 세금 내고 다음 라운드</button></div>
@@ -149,6 +160,20 @@ input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;bor
     </section>
 
     <section id="pBoss" hidden>
+      <div class="rtabs sub" id="subnav">
+        <button class="btn on" data-sub="bsHunt">🗡️ 사냥</button>
+        <button class="btn" data-sub="bsBoss">👹 라운드 보스</button>
+        <button class="btn" data-sub="bsRaid">🐲 월드보스</button>
+      </div>
+      <div id="bsHunt">
+        <h2>🗡️ 사냥터</h2>
+        <div class="mkt"><div><div class="note">사냥에 쓸 검 (모루에서 선택)</div><b id="hSword" style="font-size:17px"></b></div><div style="text-align:right"><div class="note">남은 사냥</div><b id="hLeft"></b></div></div>
+        <div id="zones"></div>
+        <div class="res" id="hRes" aria-live="polite"></div>
+        <div class="info" id="mats"></div>
+        <p class="note">공격력이 높을수록 깊은 사냥터가 열리고 성공률도 올라요. 라운드마다 5번 · 3번째 사냥터부터 실패하면 15% 확률로 검이 1단계 손상돼요.</p>
+      </div>
+      <div id="bsRaid" hidden>
       <h2>🐲 주간 월드보스</h2>
       <div class="boss raid">
         <div class="bemoji" id="rEmoji">🐲</div>
@@ -161,7 +186,8 @@ input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;bor
       <button class="btn" id="rClaim" style="width:100%;margin-top:8px" hidden>🎁 레이드 보상 받기</button>
       <ol id="rRank" style="margin-top:8px"></ol>
       <p class="note">친구 모두가 같은 보스 체력을 깎아요. 라운드마다 3번 공격 · 모루에서 고른 검으로 공격 · 매주 월요일 새 보스.</p>
-      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+      </div>
+      <div id="bsBoss" hidden>
       <h2 id="bossTitle">보스전</h2>
       <div class="boss">
         <div class="bemoji" id="bEmoji"></div>
@@ -173,7 +199,8 @@ input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;bor
       <div id="bSwords"></div>
       <button class="btn fire hammer" id="bAtk">⚔️ 공격</button>
       <div class="blog" id="bLog"></div>
-      <p class="note">라운드마다 보스 1번 도전 · 공격 10회. 처치하면 랜덤 유물 지급, 라운드가 높을수록 높은 등급이 잘 나와요. 5라운드마다 👑 정예 보스(체력 1.6배, 보상 등급↑).</p>
+      <p class="note">라운드마다 보스 1번 도전 · 공격 10회. 처치하면 랜덤 유물 지급, 라운드가 높을수록 높은 등급이 잘 나와요. 5라운드마다 👑 정예 보스(체력 1.5배, 보상 등급↑).</p>
+      </div>
     </section>
 
     <section id="pRelic" hidden>
@@ -203,7 +230,7 @@ input{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;bor
 <nav class="tabs" id="tabs">
   <button class="on" data-p="pAnvil"><i>⚒️</i>모루</button>
   <button data-p="pShop"><i>🏪</i>상점</button>
-  <button data-p="pBoss"><i>👹</i>보스</button>
+  <button data-p="pBoss"><i>⚔️</i>전투</button>
   <button data-p="pRelic"><i>💎</i>유물</button>
   <button data-p="pRank"><i>🏆</i>기록판</button>
 </nav>
@@ -281,6 +308,15 @@ const RAID_HP=1000000,RAID_ATTACKS=3; // 친구 전체가 함께 깎는 체력, 
 const RAID_BOSSES=[["🐲","심연의 고룡"],["🦅","폭풍의 거신조"],["🐙","해저의 군주"],["🌋","화산의 거인"],["❄️","만년설의 여왕"]];
 const raidBoss=()=>RAID_BOSSES[(SEASON-1)%RAID_BOSSES.length];
 const SHOW_MIN=20; // 명검 전시 가능 강화 단계
+// ===== 사냥 =====
+const HUNTS=5,STONE_BONUS=.05,DAMAGE_P=.15; // 라운드당 사냥 횟수, 강화석 성공률 보너스, 깊은 사냥터 실패 시 검 손상 확률
+const ZONES=[ // req: 입장 공격력, gold: 성공 시 전리품 골드 범위, stone/shield: 강화석·보호석 드롭 확률
+ {e:"🌿",n:"고요한 초원",req:0,gold:[30,80],stone:.05,shield:0},
+ {e:"🕳️",n:"메아리 동굴",req:200,gold:[300,700],stone:.15,shield:.02},
+ {e:"🌋",n:"불꽃 화산",req:1200,gold:[2500,5000],stone:.2,shield:.06},
+ {e:"🌑",n:"끝없는 심연",req:5000,gold:[8000,16000],stone:.25,shield:.12},
+ {e:"☁️",n:"천공의 성역",req:18000,gold:[40000,80000],stone:.3,shield:.2}];
+const huntP=(a,z)=>z.req===0?.95:Math.max(.35,Math.min(.95,.55+.25*Math.log2(a/z.req))); // 공격력/입장조건 비율로 성공률
 // ===== 보스 =====
 const TIER_ATK=[10,20,35,60,100,160,300]; // 등급별 기본 공격력 (일반~신화, 히든)
 const DMG_MULT=[1,1.2,1.4,1.7,2,2.4,2.8,3.3,3.9,4.6,5.4,6.4,7.5,8.8,10.3,12,14,16.5,19,22,26,31,37,44,52,62,74,88,105,125,150]; // 강화 단계별 공격력 배율
@@ -294,6 +330,7 @@ const BOSSES=[["👺","고블린 대장"],["🐗","광포한 멧돼지"],["🧌"
 const bossOf=r=>{const b=BOSSES[(r-1)%BOSSES.length];return{e:r===FINAL_ROUND?"🐉":b[0],n:r===FINAL_ROUND?"최종 보스 · 탐욕의 영주":(isElite(r)?"👑 정예 ":"")+(r>BOSSES.length?"강화된 ":"")+b[1]}};
 function rewardGrade(r){const b=Math.min(r-1,12)/12;const w=[55*(1-b),28,13*(1+2*b),4*(1+6*b)];let x=Math.random()*w.reduce((a,c)=>a+c,0),g=0;while(x>w[g]){x-=w[g];g++}return g} // 라운드↑ → 높은 등급↑
 const atk=s=>Math.round(TIER_ATK[s.g]*DMG_MULT[s.l]);
+const rollDmg=s=>{const crit=Math.random()<CRIT;return{crit,d:Math.round(atk(s)*(0.85+Math.random()*.3)*(crit?2:1))}}; // 보스·레이드 공통 데미지
 const START_GOLD=1500,HAMMERS=30,INV=8,FEE=.05,FRENZY_HITS=3;
 // 세금: 시뮬레이션 기준 (특성·유물 없이 단순하게 플레이하는 봇은 중앙값 27라운드, 클리어 불가 → 유물·특성·보스 보상을 잘 써야 클리어)
 const FINAL_ROUND=30; // 30라운드 세금까지 내면 클리어
@@ -327,19 +364,24 @@ const value=s=>TIERS[s.g].s[s.k][1]*MULT[s.l];
 const isHT=id=>!!TRAITS.find(x=>x.id===id&&x.hidden);
 const tLv=s=>!s.t?0:isHT(s.t)?Math.max(1,s.l-9):Math.max(0,s.l-9);
 // 특성은 인벤토리에 있는 모든 검의 효과가 합산돼서 전체에 적용 (팔거나 파괴되면 사라짐)
-const CAP={sharp:25,divine:30,sturdy:60,guard:50,luck:60,leap:30,chrono:80,fate:60};
+// 효과 상한 (시뮬레이션: 최대로 모아도 +20→+30 약 0.3%, +20→+25 약 9%)
+const CAP={sharp:18,divine:20,sturdy:50,guard:35,luck:40,leap:18,chrono:60,fate:40,golden:100};
+const RCAP={tax:35,vault:8,haggle:35,spare:12,ember:5}; // 유물 전용 효과 상한 (없으면 세금이 0 이하·구매가 마이너스가 되는 악용 가능)
 const hasT=id=>!!G&&G.inv.some(x=>x.t===id&&tLv(x)>0);
 const rmx=r=>RELIC_GRADES[r.gr].mx;
 const reff=r=>1+RELIC_GRADES[r.gr].step*(r.lv||0); // 강화 단계별 효과 배율
 const SELL_BONUS=[.6,1.2,1.35,1.5,1.75,2]; // 판매가 = 들어간 원가 합 × 이 배율 (+0은 손해, +1부터 이득)
 const rval=r=>Math.round(RELICS.find(x=>x.id===r.id).v[r.gr]*reff(r)*10)/10;
+function rc(id){return Math.min(RCAP[id]??Infinity,rsum(id))}
 function rsum(id){let v=0;for(const r of ((G&&G.relics)||[]))if(r.id===id)v+=rval(r);return v}
-function tsum(id){let v=rsum(id);for(const x of (G?G.inv:[]))if(x.t===id&&tLv(x)>0)v+=TRAITS.find(t=>t.id===id).v(tLv(x));return CAP[id]?Math.min(CAP[id],v):v}
-const taxNow=()=>Math.round(G.tax*(1-rsum("tax")/100)/10)*10;
+// 계산법: 검 특성은 같은 특성끼리 합산하지 않고 "가장 높은 1자루"만 적용 + 유물 효과를 더함 → 상한 적용
+function tbest(id){let b=0;for(const x of (G?G.inv:[]))if(x.t===id&&tLv(x)>0)b=Math.max(b,TRAITS.find(t=>t.id===id).v(tLv(x)));return b}
+function tsum(id){const v=tbest(id)+rsum(id);return CAP[id]?Math.min(CAP[id],v):v}
+const taxNow=()=>Math.round(G.tax*(1-rc("tax")/100)/10)*10;
 const tr=(s,id)=>tsum(id);
-const sale=s=>Math.round(value(s)*G.factor*(1+(tr(s,"golden")+tr(s,"midas"))/100)*(1-FEE));
-const price=s=>s.hidden?HIDDEN_PRICE:Math.round(value(s)*G.factor*(1-rsum("haggle")/100));
-const needCharge=()=>{let m=10;for(const x of G.inv)if(x.t==="gale"&&tLv(x)>0)m=Math.min(m,TRAITS.find(t=>t.id==="gale").v(tLv(x)));return Math.max(3,m-Math.floor(rsum("ember")))};
+const sale=s=>Math.round(value(s)*G.factor*(1+(tsum("golden")+tsum("midas"))/100)*(1-FEE));
+const price=s=>s.hidden?HIDDEN_PRICE:Math.round(value(s)*G.factor*(1-rc("haggle")/100));
+const needCharge=()=>{let m=10;for(const x of G.inv)if(x.t==="gale"&&tLv(x)>0)m=Math.min(m,TRAITS.find(t=>t.id==="gale").v(tLv(x)));return Math.max(3,m-Math.floor(rc("ember")))};
 function swordSVG(s,big){
   const g=s.hidden?0:s.g,c=`var(${TIERS[g].c})`,glow=Math.min(s.l/TRANS,1),id="bl"+(big?"B":"")+g;
   const wide=s.g>=3&&!s.hidden?6:0;
@@ -362,13 +404,13 @@ function mkSword(rng,round){
 }
 
 // ===== 라운드·상점 =====
-function newRun(){G={season:SEASON,round:1,gold:START_GOLD,inv:[],shop:[],relics:[],rshop:[],factor:1,hammers:HAMMERS,rerolls:0,over:false};startRound(true)}
+function newRun(){G={season:SEASON,mat:{stone:0,shield:0},useStone:false,useShield:false,round:1,gold:START_GOLD,inv:[],shop:[],relics:[],rshop:[],factor:1,hammers:HAMMERS,rerolls:0,over:false};startRound(true)}
 function startRound(first){
   const rng=Math.random; // 시세·상점·유물 모두 완전 랜덤
   G.factor=+(0.8+rng()*0.5).toFixed(2);
-  G.hammers=HAMMERS+Math.floor(rsum("spare"));G.tax=taxOf(G.round);G.free=true;G.shopN=0;G.rfree=true;G.rshopN=0;
-  if(!first&&rsum("vault"))G.gold=Math.round(G.gold*(1+rsum("vault")/100));
-  G.boss={hp:bossHp(G.round),max:bossHp(G.round),left:BOSS_ATTACKS,done:false,won:false,log:[]};G.raidLeft=RAID_ATTACKS;
+  G.hammers=HAMMERS+Math.floor(rc("spare"));G.tax=taxOf(G.round);G.free=true;G.shopN=0;G.rfree=true;G.rshopN=0;
+  if(!first&&rc("vault"))G.gold=Math.round(G.gold*(1+rc("vault")/100));
+  G.boss={hp:bossHp(G.round),max:bossHp(G.round),left:BOSS_ATTACKS,done:false,won:false,log:[]};G.raidLeft=RAID_ATTACKS;G.huntLeft=HUNTS;
   rollShop();rollRelics();save();
 }
 function rollShop(){const rng=Math.random;G.shop=Array.from({length:4},()=>mkSword(rng,G.round))}
@@ -379,12 +421,12 @@ const rremove=r=>Math.round((r.basis||r.paid||rprice(r))*SELL_BONUS[r.lv||0]/10)
 const dupOf=r=>G.relics.find(x=>x.id===r.id&&x.gr===r.gr&&(x.lv||0)<rmx(x)); // 같은 종류 + 같은 등급만 합성
 // 유물 획득: 같은 종류가 있으면 합쳐서 강화(칸 안 씀), 없으면 새 칸. 반환: "merge" | "new" | "full"
 function gainRelic(r,cost){
-  const R=RELICS.find(x=>x.id===r.id),d=dupOf(r),oldSpare=Math.floor(rsum("spare"));
+  const R=RELICS.find(x=>x.id===r.id),d=dupOf(r),oldSpare=Math.floor(rc("spare"));
   if(d){d.lv=(d.lv||0)+1;d.basis=(d.basis||d.paid||0)+cost;
     banner(`💎 ${R.n} 강화! +${d.lv} (${R.d(rval(d))})`);}
   else if(G.relics.length<MAX_RELIC){G.relics.push({id:r.id,gr:r.gr,lv:0,basis:cost});banner(`💎 [${RELIC_GRADES[r.gr].n}] ${R.n} 획득!`)}
   else return"full";
-  G.hammers+=Math.floor(rsum("spare"))-oldSpare;return d?"merge":"new";
+  G.hammers+=Math.floor(rc("spare"))-oldSpare;return d?"merge":"new";
 }
 const rprice=r=>Math.round(RELIC_GRADES[r.gr].p*(1+.15*(G.round-1))/10)*10;
 function save(){store.set(K+"_run",G);store.set(K+"_s"+SEASON,S)}
@@ -405,7 +447,7 @@ function renderAnvil(){
   $("sname").textContent=s?`${TIERS[s.g].n} ${nameOf(s)}`:"";$("sname").style.color=s?`var(${TIERS[s.g].c})`:"";
   $("bigSword").innerHTML=s?swordSVG(s,true):'<text x="100" y="125" fill="#a8998a" text-anchor="middle" font-size="15">검이 없어요</text>';
   if(s){
-    const need=needCharge(s),rate=Math.min(.99,RATE[s.l]+tr(s,"sharp")/100+tr(s,"divine")/100);
+    const need=needCharge(s),rate=Math.min(.99,RATE[s.l]+tr(s,"sharp")/100+tr(s,"divine")/100+(G.useStone&&G.mat&&G.mat.stone>0?STONE_BONUS:0));
     const br=hasT("divine")?0:BREAK[s.l]*(1-tr(s,"sturdy")/100);
     const dn=hasT("fate")?"유지":"1단계 하락";
     const fail=s.l<5?"유지":s.l<10?dn:br?`${Math.round(br*100)}% 파괴 / ${dn}`:dn;
@@ -435,8 +477,8 @@ function renderShop(){
 }
 function renderBuffs(){
   const act=TRAITS.filter(T=>G.inv.some(x=>x.t===T.id&&tLv(x)>0)||(rsum(T.id)>0));
-  $("buffs").innerHTML=`<span class="full"><b>✦ 보유 특성 효과</b> <span class="note">(검 특성 + 유물 ${G.relics.length}/4 합산)</span></span>`+
-   (act.length?act.map(T=>{const v=T.id==="gale"?needCharge():tsum(T.id),n=G.inv.filter(x=>x.t===T.id&&tLv(x)>0).length;return`<span>${T.n}${n>1?` ×${n}`:""}</span><span class="v">${T.d(v)}</span>`}).join(""):'<span class="full note">+10 이상 검을 들고 있거나 유물이 있으면 효과가 전체에 적용돼요</span>');
+  $("buffs").innerHTML=`<span class="full"><b>✦ 보유 특성 효과</b> <span class="note">(같은 특성은 최고 1자루만 + 유물 합산 · 상한 있음)</span></span>`+
+   (act.length?act.map(T=>{const v=T.id==="gale"?needCharge():tsum(T.id),tb=tbest(T.id),rs=rsum(T.id),capped=CAP[T.id]&&tb+rs>=CAP[T.id];return`<span>${T.n}<br><span class="note">${tb?`특성 ${T.id==="gale"?"":tb}`:""}${tb&&rs?" + ":""}${rs?`유물 ${rs}`:""}</span></span><span class="v">${T.d(v)}${capped?" (상한)":""}</span>`}).join(""):'<span class="full note">+10 이상 검을 들고 있거나 유물이 있으면 효과가 전체에 적용돼요</span>');
 }
 function relicRow(r,btn){const R=RELICS.find(x=>x.id===r.id),G2=RELIC_GRADES[r.gr];
   return`<div class="relic" style="border-color:var(${G2.c})"><div class="gem" style="color:var(${G2.c})">◆</div><div class="t"><b style="color:var(${G2.c})">[${G2.n}] ${R.n}${r.lv?` +${r.lv}`:""}</b><small>${R.d(rval(r))}${r.basis!==undefined&&r.lv!==undefined&&G.relics.includes(r)?`<br>강화 ${r.lv}/${rmx(r)} (효과 ×${reff(r)}) · 판매 ×${SELL_BONUS[r.lv]}`:""}</small></div>${btn}</div>`}
@@ -463,7 +505,7 @@ function renderPending(){
   $("pending").innerHTML=`<p class="note" style="color:var(--fire2)">🎁 보스 보상 도착! ${G.relics.length>=MAX_RELIC?"유물 칸이 가득 찼어요. 하나를 판매하거나 골드로 받으세요.":""}</p>`+
    relicRow(r,`<div style="display:grid;gap:6px"><button class="btn fire" id="pTake" ${G.relics.length>=MAX_RELIC&&!dupOf(r)?"disabled":""}>받기</button><button class="btn ghost" id="pGold">+${fmt(Math.round((r.paid||rprice(r))*SELL_BONUS[0]/10)*10)}G</button></div>`);
 }
-function render(){renderTop();renderAnvil();renderBuffs();renderShop();renderBoss();renderPending();renderRelic();renderRaid()}
+function render(){renderTop();renderAnvil();renderBuffs();renderShop();renderBoss();renderPending();renderRelic();renderRaid();renderHunt()}
 
 // ===== 강화 =====
 function sparks(n){const st=$("stage");for(let i=0;i<n;i++){const d=document.createElement("i");d.className="spark";d.style.left="50%";d.style.top="55%";
@@ -474,7 +516,8 @@ function hit(){
   const s=cur();if(!s||G.hammers<=0||s.l>=MAX_LV||busy)return;
   busy=true;if(!(Math.random()*100<tr(s,"chrono")))G.hammers--;fx("hit");sparks(8);
   const fz=s.frz>0;if(!fz)s.charge++;
-  const rate=Math.min(.99,RATE[s.l]+tr(s,"sharp")/100+tr(s,"divine")/100);
+  if(!G.mat)G.mat={stone:0,shield:0};const stone=G.useStone&&G.mat.stone>0;if(stone)G.mat.stone--;
+  const rate=Math.min(.99,RATE[s.l]+tr(s,"sharp")/100+tr(s,"divine")/100+(stone?STONE_BONUS:0));
   setTimeout(()=>{
     let msg,cls;
     if(Math.random()<rate){
@@ -493,11 +536,13 @@ function hit(){
       cls="fail";msg="실패…";
       if(Math.random()*100<tr(s,"luck")){G.hammers++;msg+=" 🍀 망치 환급"}
       const guarded=Math.random()*100<tr(s,"guard");
+      const brk=s.l>=10&&!hasT("divine")&&Math.random()<BREAK[s.l]*(1-tr(s,"sturdy")/100);
       if(fz&&s.l<TRANS)msg+=" (열광 보호)";
       else if(s.l<5){}
       else if(guarded&&s.l>=5)msg+=" ✦ 수호 발동, 유지";
       else if(s.l<10){if(hasT("fate"))msg+=" ✦ 운명, 유지";else{s.l--;msg+=` +${s.l}로 하락`}}
-      else if(!hasT("divine")&&Math.random()<BREAK[s.l]*(1-tr(s,"sturdy")/100)){
+      else if(brk&&G.useShield&&G.mat.shield>0){G.mat.shield--;s.l--;msg+=` 🛡️ 보호석이 파괴를 막음! +${s.l}로 하락`}
+      else if(brk){
         S.destroyed++;msg=`💀 ${fullName(s)} 파괴!`;cls="boom";vib([80,60,160]);
         if(s.l>=12||s.g>=4)pushEvent(`${me?.name||"누군가"}님의 ${fullName(s)}이 산산조각…`);
         G.inv=G.inv.filter(x=>x!==s);sel=null;
@@ -512,7 +557,7 @@ function hit(){
 $("bHit").addEventListener("click",hit);
 $("bFrenzy").addEventListener("click",()=>{const s=cur();if(!s||s.frz||s.charge<needCharge(s))return;s.frz=FRENZY_HITS;s.charge=0;save();$("res").textContent=`🔥 열광 발동! 이 검 ${s.frz}회 보호`;renderAnvil()});
 $("bSell").addEventListener("click",()=>{const s=cur();if(!s)return;const v=sale(s);
-  ask("판매할까요?",`${fullName(s)} → ${fmt(v)}G`,()=>{G.gold+=v;G.inv=G.inv.filter(x=>x!==s);sel=null;$("res").textContent=`판매 완료 +${fmt(v)}G`;track();render()})});
+  ask("판매할까요?",`${fullName(s)} → ${fmt(v)}G`,()=>{if(!G.inv.includes(s))return;G.gold+=v;G.inv=G.inv.filter(x=>x!==s);sel=null;$("res").textContent=`판매 완료 +${fmt(v)}G`;track();render()})});
 $("inv").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(!b)return;if(sel!==b.dataset.id)sel=b.dataset.id;renderAnvil();sync()});
 $("shop").addEventListener("click",e=>{const b=e.target.closest("[data-buy]");if(!b)return;const i=+b.dataset.buy,s=G.shop[i];
   if(!s||G.gold<price(s)||G.inv.length>=INV)return;G.gold-=price(s);
@@ -522,7 +567,7 @@ $("shop").addEventListener("click",e=>{const b=e.target.closest("[data-buy]");if
 $("bSwords").addEventListener("click",e=>{const b=e.target.closest("[data-bsel]");if(!b)return;sel=b.dataset.bsel;render()});
 $("bAtk").addEventListener("click",()=>{
   const B=G.boss,s=cur();if(!s||B.done)return;
-  const crit=Math.random()<CRIT,d=Math.round(atk(s)*(0.85+Math.random()*.3)*(crit?2:1));
+  const {crit,d}=rollDmg(s);
   B.hp-=d;B.left--;B.log.push(`${nameOf(s)} +${s.l} ${crit?"치명타 ":""}${fmt(d)}`);
   const em=$("bEmoji");em.classList.remove("hit");void em.offsetWidth;em.classList.add("hit");vib(crit?[30,30,60]:30);
   const f=document.createElement("div");f.className="dmg"+(crit?" crit":"");f.textContent=(crit?"💥":"")+fmt(d);f.style.left=(35+Math.random()*30)+"%";f.style.top="70px";
@@ -546,14 +591,14 @@ $("rshop").addEventListener("click",e=>{const b=e.target.closest("[data-rbuy]");
   if(!r||G.gold<rprice(r))return;const c=rprice(r);if(gainRelic(r,c)==="full")return;G.gold-=c;G.rshop[i]=null;save();render()});
 $("myRelics").addEventListener("click",e=>{const b=e.target.closest("[data-rsell]");if(!b)return;const i=+b.dataset.rsell,r=G.relics[i];if(!r)return;
   const v=rremove(r),R=RELICS.find(x=>x.id===r.id);
-  ask("유물 판매",`[${RELIC_GRADES[r.gr].n}] ${R.n}${r.lv?` +${r.lv}`:""}을 ${fmt(v)}G에 팔아요.\n(들어간 원가 ${fmt(r.basis||r.paid||0)}G × ${SELL_BONUS[r.lv||0]})\n효과(${R.d(rval(r))})는 바로 사라져요.`,()=>{const sp0=Math.floor(rsum("spare"));G.gold+=v;G.relics.splice(i,1);G.hammers=Math.max(0,G.hammers-(sp0-Math.floor(rsum("spare"))));$("res").textContent=`유물 판매 +${fmt(v)}G`;save();render()},"판매")});
+  ask("유물 판매",`[${RELIC_GRADES[r.gr].n}] ${R.n}${r.lv?` +${r.lv}`:""}을 ${fmt(v)}G에 팔아요.\n(들어간 원가 ${fmt(r.basis||r.paid||0)}G × ${SELL_BONUS[r.lv||0]})\n효과(${R.d(rval(r))})는 바로 사라져요.`,()=>{if(G.relics[i]!==r)return;const sp0=Math.floor(rc("spare"));G.gold+=v;G.relics.splice(i,1);G.hammers=Math.max(0,G.hammers-(sp0-Math.floor(rc("spare"))));$("res").textContent=`유물 판매 +${fmt(v)}G`;save();render()},"판매")});
 $("bRReroll").addEventListener("click",()=>{if(!G.rfree)return;G.rfree=false;G.rshopN++;rollRelics();save();render()});
 $("bReroll").addEventListener("click",()=>{
   if(G.free){G.free=false}else{const c=rerollCost(G.rerolls);if(G.gold<c)return;G.gold-=c;G.rerolls++}
   G.shopN++;rollShop();save();render()});
 $("bTax").addEventListener("click",()=>{
-  if(G.gold>=taxNow()&&G.round>=FINAL_ROUND){ask("최종 세금 납부",`${fmt(taxNow())}G를 내면 영주에게서 해방! 게임 클리어예요.`,()=>{G.gold-=taxNow();gameClear()},"클리어!");return}
-  if(G.gold>=taxNow()){ask("세금 납부",`${fmt(taxNow())}G를 내고 ${G.round+1}라운드로 넘어가요. 남은 망치는 사라져요.`,()=>{G.gold-=taxNow();G.round++;startRound();track();sync(true);render();$("res").textContent=`${G.round}라운드 시작! 시세 ${G.factor.toFixed(2)}`})}
+  if(G.gold>=taxNow()&&G.round>=FINAL_ROUND){ask("최종 세금 납부",`${fmt(taxNow())}G를 내면 영주에게서 해방! 게임 클리어예요.`,()=>{if(G.over||G.gold<taxNow()||G.round<FINAL_ROUND)return;G.gold-=taxNow();gameClear()},"클리어!");return}
+  if(G.gold>=taxNow()){ask("세금 납부",`${fmt(taxNow())}G를 내고 ${G.round+1}라운드로 넘어가요. 남은 망치는 사라져요.`,()=>{if(G.over||G.gold<taxNow())return banner("골드가 부족해요");G.gold-=taxNow();G.round++;startRound();track();sync(true);render();$("res").textContent=`${G.round}라운드 시작! 시세 ${G.factor.toFixed(2)}`})}
   else ask("세금이 부족해요",`${fmt(taxNow()-G.gold)}G가 모자라요. 이대로 내면 게임오버예요.\n검 판매로 최대 +${fmt(G.inv.reduce((a,x)=>a+sale(x),0))}G, 유물 판매로 최대 +${fmt(G.relics.reduce((a,r)=>a+rremove(r),0))}G를 마련할 수 있어요.`,gameOver,"게임오버 선택");
 });
 function gameClear(){
@@ -573,7 +618,7 @@ $("bNew").addEventListener("click",()=>{$("dOver").close();newRun();sel=null;ren
 
 // ===== 다이얼로그·배너 =====
 let askCb=null;
-function ask(t,b,cb,yes="확인"){$("askT").textContent=t;$("askB").textContent=b;$("askYes").textContent=yes;askCb=cb;$("dAsk").showModal()}
+function ask(t,b,cb,yes="확인"){if($("dAsk").open)return;$("askT").textContent=t;$("askB").textContent=b;$("askYes").textContent=yes;askCb=cb;$("dAsk").showModal()}
 $("askYes").addEventListener("click",()=>{$("dAsk").close();askCb&&askCb()});
 $("askNo").addEventListener("click",()=>$("dAsk").close());
 function banner(t){const b=$("banner");b.textContent=t;b.classList.add("show");clearTimeout(banner.t);banner.t=setTimeout(()=>b.classList.remove("show"),3200)}
@@ -582,7 +627,7 @@ function banner(t){const b=$("banner");b.textContent=t;b.classList.add("show");c
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(!b)return;
   [...$("tabs").children].forEach(x=>x.classList.toggle("on",x===b));
   ["pAnvil","pShop","pBoss","pRelic","pRank"].forEach(p=>$(p).hidden=p!==b.dataset.p);
-  window.scrollTo(0,0);sync();if(b.dataset.p==="pRank")loadRank();if(b.dataset.p==="pBoss")loadRaid();render()});
+  window.scrollTo(0,0);sync();if(b.dataset.p==="pRank")loadRank();if(b.dataset.p==="pBoss"&&!$("bsRaid").hidden)loadRaid();render()});
 
 // ===== 기록판·DB =====
 let players=[],lastSync=0;
@@ -648,7 +693,7 @@ function renderRaid(){
 }
 $("rAtk").addEventListener("click",()=>{
   const s=cur();if(!s||!(G.raidLeft>0)||raidTotal()>=RAID_HP)return;
-  const crit=Math.random()<CRIT,d=Math.round(atk(s)*(0.85+Math.random()*.3)*(crit?2:1));
+  const {crit,d}=rollDmg(s);
   G.raidLeft--;S.raidDmg=(S.raidDmg||0)+d;
   const em=$("rEmoji");em.classList.remove("hit");void em.offsetWidth;em.classList.add("hit");vib(crit?[30,30,60]:30);
   $("rRes").textContent=(crit?"💥 치명타! ":"")+`${fmt(d)} 피해`;
@@ -661,6 +706,41 @@ $("rClaim").addEventListener("click",()=>{
   if(gainRelic(r,r.paid)==="full"){G.pending=r}
   G.gold+=taxNow();$("rRes").textContent=`🎁 [전설] ${R.n} + ${fmt(taxNow())}G 획득!`;banner(`🎁 레이드 보상: [전설] ${R.n} + 이번 세금만큼 골드`);save();render();
 });
+
+// ===== 사냥 =====
+function renderHunt(){
+  if(!G.mat)G.mat={stone:0,shield:0};
+  const s=cur(),a=s?atk(s):0;
+  $("hSword").textContent=s?`${fullName(s)} · ⚔️ ${fmt(a)}`:"검이 없어요";
+  $("hLeft").textContent=`${G.huntLeft??HUNTS}/${HUNTS}`;
+  $("zones").innerHTML=ZONES.map((z,i)=>{const open=s&&a>=z.req,p=open?huntP(a,z):0;
+    return`<div class="zone ${open?"":"lock"}"><div class="ze">${z.e}</div><div class="t"><b>${z.n}</b><small>${open?`성공 ${Math.round(p*100)}% · 전리품 ${fmt(z.gold[0])}~${fmt(z.gold[1])}G`:`🔒 공격력 ${fmt(z.req)} 필요`}${z.shield&&open?` · 🛡️${Math.round(z.shield*100)}%`:""}${z.stone&&open?` · 🔷${Math.round(z.stone*100)}%`:""}</small></div><button class="btn fire" data-hunt="${i}" ${open&&G.huntLeft>0?"":"disabled"}>사냥</button></div>`}).join("");
+  $("mats").innerHTML=`<span>🔷 강화석</span><span class="v">${G.mat.stone}개 <span class="note">(망치질 성공률 +${STONE_BONUS*100}%p, 1회 소모)</span></span><span>🛡️ 보호석</span><span class="v">${G.mat.shield}개 <span class="note">(파괴 대신 1단계 하락)</span></span><span class="full note">모루 화면의 버튼으로 켜고 끌 수 있어요</span>`;
+  $("tStone").textContent=`🔷 강화석 ${G.mat.stone} ${G.useStone?"ON":"OFF"}`;$("tStone").classList.toggle("on",!!G.useStone);
+  $("tShield").textContent=`🛡️ 보호석 ${G.mat.shield} ${G.useShield?"ON":"OFF"}`;$("tShield").classList.toggle("on",!!G.useShield);
+  $("matRow").hidden=!(G.mat.stone||G.mat.shield);
+}
+$("zones").addEventListener("click",e=>{const b=e.target.closest("[data-hunt]");if(!b)return;const z=ZONES[+b.dataset.hunt],s=cur();
+  if(!s||!(G.huntLeft>0)||atk(s)<z.req)return;G.huntLeft--;
+  let msg;
+  if(Math.random()<huntP(atk(s),z)){
+    const g=Math.round((z.gold[0]+Math.random()*(z.gold[1]-z.gold[0]))*(1+tsum("golden")/100)/10)*10;G.gold+=g;msg=`${z.e} 사냥 성공! 전리품 +${fmt(g)}G`;
+    if(Math.random()<z.stone){G.mat.stone++;msg+=" · 🔷 강화석"}
+    if(Math.random()<z.shield){G.mat.shield++;msg+=" · 🛡️ 보호석"}
+    if(z===ZONES[ZONES.length-1])pushEvent(`☁️ ${me?.name||"누군가"}님이 천공의 성역 사냥 성공!`);
+    vib(40);
+  }else{
+    msg=`${z.e} 사냥 실패…`;
+    if(ZONES.indexOf(z)>=2&&s.l>0&&Math.random()<DAMAGE_P){s.l--;msg+=` 검이 손상돼 +${s.l}로 하락`}
+    vib(120);
+  }
+  $("hRes").textContent=msg;track();save();render();
+});
+$("tStone").addEventListener("click",()=>{G.useStone=!G.useStone;save();render()});
+$("tShield").addEventListener("click",()=>{G.useShield=!G.useShield;save();render()});
+$("subnav").addEventListener("click",e=>{const b=e.target.closest("[data-sub]");if(!b)return;
+  [...$("subnav").children].forEach(x=>x.classList.toggle("on",x===b));["bsHunt","bsBoss","bsRaid"].forEach(id=>$(id).hidden=id!==b.dataset.sub);
+  if(b.dataset.sub==="bsRaid")loadRaid()});
 
 // ===== 명검 전시관 =====
 async function loadHall(){
@@ -697,6 +777,13 @@ $("bName").addEventListener("click",()=>{$("iName").value=me?.name||"";$("dName"
 $("fName").addEventListener("submit",e=>{e.preventDefault();const n=$("iName").value.trim().slice(0,12);if(!n)return;
   if(!me)me={id:"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:n};else me.name=n;
   store.set("fg_me",me);$("dName").close();sync(true);if(!$("pRank").hidden)loadRank()});
+// 확인 창이 떠 있는 동안 뒤쪽 버튼이 눌리지 않게 막음
+document.addEventListener("click",e=>{const d=document.querySelector("dialog[open]");if(d&&!d.contains(e.target)){e.stopImmediatePropagation();e.preventDefault()}},true);
+// 같은 게임을 두 창(탭)에서 열어 한쪽에서 실패하면 다른 창 상태로 되돌리는 악용 방지: 다른 창에서 저장되면 이 창도 즉시 그 상태로 동기화
+window.addEventListener("storage",e=>{
+  if(e.key===K+"_run"&&e.newValue){try{G=JSON.parse(e.newValue);sel=G.inv.some(x=>x.id===sel)?sel:null;render();banner("다른 창의 진행 상황으로 맞췄어요")}catch(x){}}
+  if(e.key===K+"_s"+SEASON&&e.newValue){try{S=JSON.parse(e.newValue)}catch(x){}}
+});
 document.addEventListener("visibilitychange",()=>{if(document.hidden)sync(true)});
 
 // ===== 시작 =====
@@ -709,6 +796,8 @@ if(G.boss&&!G.boss.done&&G.boss.left===BOSS_ATTACKS&&G.boss.max!==bossHp(G.round
 if(S.bossKills===undefined)S.bossKills=0;
 if(G.frenzy)delete G.frenzy;
 if(G.raidLeft===undefined)G.raidLeft=RAID_ATTACKS;
+if(G.huntLeft===undefined)G.huntLeft=HUNTS;
+if(!G.mat)G.mat={stone:0,shield:0};
 if(S.raidDmg===undefined){S.raidDmg=0;S.raidClaimed=false}
 render();
 if(!me)$("dName").showModal();
